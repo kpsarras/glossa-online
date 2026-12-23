@@ -80,7 +80,8 @@ const actions = {
     send('out', {lines: r.out, top: true});
     send('marks', {marks: r.marks, first: true});
   },
-  flow(m) { send('flow', {id: m.id, data: JSON.parse(session.flow(m.code, m.group, m.mono, m.dark))}); },
+  flow(m) { send('reply', {id: m.id, data: JSON.parse(session.flow(m.code, m.group, m.mono, m.dark))}); },
+  lab(m) { send('reply', {id: m.id, data: JSON.parse(session.lab(m.action, JSON.stringify(m.options)))}); },
   start(m) {
     ({speed, breakpoints} = m);
     runTo = m.runTo ?? 0;

@@ -270,7 +270,7 @@ body:not(.printing) > .sheet { display:none; }
 
 /* ---------- μικρότερες οθόνες ---------- */
 @media (max-width:1080px) { .toolbar { flex-wrap:wrap; } }
-@media (max-width:1600px) { .tool:not(.icon) span { display:none; } }
+@media (max-width:1680px) { .tool:not(.icon) span { display:none; } }
 @media (max-width:820px) {
   html, body { height:auto; } body { display:block; }
   .toolbar { flex-wrap:wrap; gap:4px; padding:6px 8px; position:sticky; top:0; z-index:10; }
@@ -287,3 +287,38 @@ body:not(.printing) > .sheet { display:none; }
   #print form { height:auto; grid-template-columns:minmax(0,1fr); } #print-preview { border:0; max-height:70vh; }
 }
 @media (prefers-reduced-motion:reduce) { .caret { animation:none; } }
+
+/* ---------- AlgoLab ---------- */
+:root { --s0:#2F4FD0; --s1:#E8590C; --s2:#00876F; --s3:#8E24AA; }
+:root[data-theme=dark] { --s0:#7B93FF; --s1:#E8762A; --s2:#1FAF86; --s3:#C765E0; }
+.menu kbd { float:right; margin-left:18px; color:var(--muted); }
+.lab-head { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+#lab { width:min(900px,calc(100vw - 24px)); height:min(680px,calc(100vh - 24px)); }
+#lab form { height:100%; grid-template:auto minmax(0,1fr) auto / 290px minmax(0,1fr); }
+#lab-list { overflow:auto; display:grid; align-content:start; gap:2px; padding-right:6px; border-right:1px solid var(--border); }
+#lab-list h3 { margin:10px 0 4px; font-size:13px; color:var(--muted); } #lab-list h3:first-child { margin-top:0; }
+#lab-list .check { padding:6px 8px; border-radius:8px; white-space:pre-wrap; } #lab-list .check:hover { background:var(--hover); }
+#lab-list .check:has(:checked) { background:var(--accent-soft); color:var(--accent-text); }
+#lab-list input { position:absolute; opacity:0; } #lab-list .check:has(:focus-visible) { outline:2px solid var(--accent); }
+.lab-main { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; } .lab-main h3 { font-size:17px; }
+.lab-options { display:flex; flex-wrap:wrap; gap:8px 20px; } .lab-options input { width:64px; } #lab-note:empty { display:none; }
+#lab-code { flex:1; min-height:120px; margin:0; padding:10px 12px; overflow:auto; font:13px/1.45 var(--mono); background:var(--surface2); border:1px solid var(--border); border-radius:8px; }
+#lab .actions { grid-column:1 / -1; }
+#compare { width:min(940px,calc(100vw - 24px)); max-height:calc(100vh - 24px); }
+.c-row, #c-sizes { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; }
+#c-chart { position:relative; min-height:290px; min-width:0; } #c-chart > .empty { padding-top:120px; text-align:center; }
+#c-chart svg { display:block; } #c-chart > svg { max-width:100%; } #c-chart text { font-size:11.5px; fill:var(--muted); }
+.c-legend { display:flex; flex-wrap:wrap; gap:4px 18px; min-height:24px; font-size:13px; } .c-legend span { display:flex; align-items:center; gap:6px; }
+.c-grid { stroke:var(--border); } .c-axis, .c-cross { stroke:var(--gutter); }
+.c-line { fill:none; stroke-width:2; stroke-linejoin:round; } .c-dot { stroke:var(--surface); stroke-width:2; paint-order:stroke; }
+/* πάχος και μοτίβο: να φαίνονται και οι γραμμές που συμπίπτουν */
+.c-line.s0 { stroke:var(--s0); stroke-width:5; } .c-line.s1 { stroke:var(--s1); stroke-width:3; stroke-dasharray:9 5; } .c-line.s2 { stroke:var(--s2); stroke-dasharray:3 4; } .c-line.s3 { stroke:var(--s3); }
+.c-dot.s0 { fill:var(--s0); } .c-dot.s1 { fill:var(--s1); } .c-dot.s2 { fill:var(--s2); } .c-dot.s3 { fill:var(--s3); }
+.c-tip { position:absolute; z-index:2; padding:7px 11px; border:1px solid var(--border); border-radius:9px; background:var(--surface); box-shadow:0 6px 18px #0003; font-size:13px; white-space:nowrap; pointer-events:none; }
+.c-key { display:inline-block !important; vertical-align:middle; margin-right:6px; }
+#c-table { overflow-x:auto; } #c-table td { text-align:right; padding:4px 10px; font-variant-numeric:tabular-nums; } #c-table thead th:not(:first-child) { text-align:right; } #c-table th { white-space:nowrap; }
+#c-insight { padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--accent-soft); font-size:13.5px; }
+@media (max-width:820px) {
+  #lab { height:auto; max-height:calc(100vh - 24px); } #lab form { height:auto; grid-template:none / minmax(0,1fr); }
+  #lab-list { max-height:210px; border:1px solid var(--border); border-radius:8px; padding:8px; } #lab-code { max-height:240px; }
+}

@@ -6,6 +6,7 @@ import * as ui from './panels.js';
 import * as flow from './flow.js';
 import * as printing from './print.js';
 import * as manual from './manual.js';
+import * as lab from './lab.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -38,6 +39,10 @@ function applySettings() {
 // ================= διερμηνευτής =================
 let worker, ready = false, state = 'idle', asking = null, tab = 'vars', tabBefore = 'vars', watchdog;
 const post = (type, data = {}) => worker?.postMessage({type, ...data});
+/** Ερώτηση στον διερμηνευτή με απάντηση (διάγραμμα, AlgoLab)· {error} αν δεν γίνεται. */
+let requests = 0;
+const replies = new Map();
+const request = (type, data) => new Promise(resolve => { replies.set(++requests, resolve); post(type, {id: requests, ...data}); });
 
 function startWorker() {
   worker = new Worker(new URL('./worker.js', import.meta.url), {type: 'module'});
@@ -48,8 +53,8 @@ function startWorker() {
 }
 function restartWorker(message) {
   worker.terminate();
-  for (const resolve of flowWaiting.values()) resolve({error: 'Ο διερμηνευτής ξαναφορτώνεται.'});
-  flowWaiting.clear();
+  for (const resolve of replies.values()) resolve({error: 'Ο διερμηνευτής ξαναφορτώνεται.'});
+  replies.clear();
   startWorker();
   hideAsk(null);
   ed.showExecLine(null);
@@ -60,7 +65,7 @@ function restartWorker(message) {
 
 const on = {
   ready() { ready = true; setState(state); refreshFlow(); },
-  flow({id, data}) { flowWaiting.get(id)?.(data); flowWaiting.delete(id); },
+  reply({id, data}) { replies.get(id)?.(data); replies.delete(id); },
   failed({message}) {
     $('state').textContent = 'Σφάλμα φόρτωσης';
     ui.write([['Ο διερμηνευτής δεν φορτώθηκε. Έλεγξε τη σύνδεση και ξαναφόρτωσε τη σελίδα.', 'error', true], ['    ' + message, 'normal', false]]);
@@ -275,6 +280,9 @@ const actions = {
     sketchWindow = window.open('sketch.html', 'glossa-online-sketch', `popup,width=${Math.min(1100, screen.availWidth - 40)},height=${Math.min(760, screen.availHeight - 60)}`);
     if (!sketchWindow) toast('Ο browser εμπόδισε το παράθυρο του Προχείρου. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
   },
+  'lab-library': () => lab.openLibrary(),
+  'lab-data': () => lab.newData(),
+  'lab-compare': () => lab.openCompare(),
   breakpoint: () => ed.toggleBreakpoint(),
   convert() { if (state === 'idle') ed.convertCode(); },
   settings: openSettings,
@@ -289,7 +297,7 @@ async function act(name) {
 
 const KEYS = {
   F1: 'manual', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', F12: 'sketch', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
-  'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
+  'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+L': 'lab-library', 'Ctrl+Shift+L': 'lab-data', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
 };
 addEventListener('keydown', e => {
   const key = e.key.startsWith('F') && e.key.length > 1 ? e.key : e.code.replace(/^Key/, '');       // Ctrl+S και με ελληνικό πληκτρολόγιο
@@ -365,12 +373,8 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 
 // ================= διάγραμμα ροής =================
 // Φτιάχνεται από τον κώδικα όσο η καρτέλα είναι ανοιχτή· σε συντακτικό λάθος μένει το προηγούμενο, ξεθωριασμένο.
-let flowId = 0, flowTurn = 0, flowWide = false, flowCode = '', flowTimer;
-const flowWaiting = new Map();
-const askFlow = (code, dark, group = $('flow-group').checked, mono = $('flow-mono').checked) => new Promise(resolve => {
-  flowWaiting.set(++flowId, resolve);
-  post('flow', {id: flowId, code, dark, group, mono});
-});
+let flowTurn = 0, flowWide = false, flowCode = '', flowTimer;
+const askFlow = (code, dark, group = $('flow-group').checked, mono = $('flow-mono').checked) => request('flow', {code, dark, group, mono});
 async function refreshFlow() {
   clearTimeout(flowTimer);
   if (tab !== 'flow') return;
@@ -480,6 +484,28 @@ function splitter(id, part, variable, measure, min, max) {
 }
 splitter('split-col', 'side', '--side', e => $('work').getBoundingClientRect().right - e.clientX - 12, 240, () => innerWidth * .6);
 splitter('split-row', 'console', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
+
+lab.setup({
+  store,
+  ask: (action, options = {}) => request('lab', {action, options}),
+  code: ed.code,
+  load(code) {
+    if (state !== 'idle') return toast('Πρώτα διάκοψε την εκτέλεση (Esc).');
+    load(code);
+    setHidden('side', false);
+    manual.close();
+    showTab('arrays');
+    if (settings.speed === 10) { $('speed').value = 6; $('speed').oninput(); }          // αλλιώς δεν προλαβαίνει να φανεί τίποτα
+    toast('AlgoLab: F10 βήμα-βήμα ή F5 για αυτόματη εκτέλεση. Ctrl+Shift+L νέα δεδομένα.');
+  },
+  async replace(code) {
+    if (state !== 'idle') { actions.stop(); while (state !== 'idle') await new Promise(r => setTimeout(r, 30)); }
+    ed.setCode(code);
+    ui.clearConsole();
+    ui.resetPanels('Η εκτέλεση δεν έχει ξεκινήσει.');
+    toast('Νέα δεδομένα στη γραμμή «! Είσοδος».');
+  },
+});
 
 printing.setup({
   store,

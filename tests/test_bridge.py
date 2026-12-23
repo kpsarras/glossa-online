@@ -38,12 +38,28 @@ class Bridge(unittest.TestCase):
                 state, out, _ = run(f.read_text("utf-8"), values.get(f.name, []))
                 self.assertEqual(state, "done", out)
 
+    def test_lab(self):
+        """Κάθε αλγόριθμος τρέχει με τα δεδομένα του, και τα «Νέα δεδομένα» αλλάζουν μόνο τη γραμμή «! Είσοδος»."""
+        ask = lambda action, **o: json.loads(Session().lab(action, json.dumps(o)))
+        library = ask("library")
+        self.assertEqual({a["id"] for a in library["algos"]}, {i for g in library["groups"] for i in g["ids"]})
+        for a in library["algos"]:
+            for n in (3, 11):
+                with self.subTest(a["id"], n=n):
+                    options = {"kind": library["kinds"][0], "key": library["keys"][1]}
+                    code = ask("code", algo=a["id"], n=n, **options)["code"]
+                    self.assertEqual(run(code)[0], "done")
+                    fresh = ask("data", code=code, **options)["code"]
+                    self.assertEqual([i for i, (x, y) in enumerate(zip(code.split("\n"), fresh.split("\n"))) if x != y], [2])
+                    self.assertEqual(run(fresh)[0], "done")
+        self.assertIsNone(ask("data", code="ΠΡΟΓΡΑΜΜΑ Τ\n! Είσοδος: 1, 2\nΣΤΑΘΕΡΕΣ\n    Ν = 2", kind="Τυχαία", key="")["code"])
+
     def test_manual(self):
         pages = json.loads((ROOT / "data/manual.json").read_text("utf-8"))
         words = json.loads((ROOT / "data/language.json").read_text("utf-8"))["manualWords"]
         self.assertLessEqual(set(words.values()), {p["id"] for p in pages})
         text = "\n".join(p["text"] for p in pages)
-        for missing in ("Ctrl+L", "F6", "Ctrl+Shift+F", "Ctrl+Shift+N", "AlgoLab"):        # δεν υπάρχουν online
+        for missing in ("F6", "Ctrl+Shift+F", "Ctrl+Shift+N"):        # δεν υπάρχουν online
             self.assertNotIn(missing, text)
         s, programs = Session(), 0
         s.configure('{"goto": true}')

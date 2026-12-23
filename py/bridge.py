@@ -4,11 +4,13 @@
 (tools/sync_core.py)· ό,τι χρειάζεται μόνο η online έκδοση γράφεται εδώ. Κάθε συνάρτηση επιστρέφει JSON.
 """
 import json
+import random
+import re
 import sys
 import time
 
 import qtlite
-from app import flowchart, keywords
+from app import flowchart, keywords, lab
 from app.arrays import ArrayInsight, changed_positions
 from app.coach import find_tips
 from app.glossa import (GlossaError, GlossaRuntimeError, InputRequest, Interpreter, OutputEvent, StepEvent,
@@ -137,6 +139,49 @@ class Session:
             kind = keywords.BLOCK_NAMES[block.kind][0].capitalize() if program.algorithm else block.kind
         return {"title": f"{kind} {block.text}", "name": block.text, "from": block.line, "to": block.end_line or block.line,
                 "box": scene.box(20), "items": [i.data for i in sorted(scene.items, key=lambda i: i.z)]}
+
+    # ---------- AlgoLab ----------
+    def lab(self, action, options="{}"):
+        """Βιβλιοθήκη αλγορίθμων, νέα δεδομένα, σύγκριση. Δεν επηρεάζει εκτέλεση που βρίσκεται σε εξέλιξη."""
+        try:
+            return json.dumps(getattr(self, "_lab_" + action)(**json.loads(options)))
+        except GlossaError as e:
+            return json.dumps({"error": e.message})
+
+    @staticmethod
+    def _lab_library():
+        def info(a):
+            return {"id": a.id, "title": a.title, "kind": a.kind, "icon": lab.KIND_ICON.get(a.kind, "•"), "about": a.about,
+                    "note": a.sorted_note, "data": not a.needs_sorted and a.id != "rows2d"}
+        return {"groups": [{"title": g, "ids": ids} for g, ids in lab.LIBRARY_GROUPS], "algos": [info(a) for a in lab.ALGOS],
+                "kinds": lab.DATA_KINDS, "keys": lab.KEY_MODES, "metrics": lab.METRICS}
+
+    @staticmethod
+    def _lab_code(algo, n, kind, key):
+        a = lab.ALGO_BY_ID[algo]
+        return {"code": a.code(n, lab.make_inputs(a, n, kind, key, random.Random()))}
+
+    @staticmethod
+    def _lab_data(code, kind, key):
+        """Νέες τιμές στη γραμμή «! Είσοδος». Ο αλγόριθμος και το Ν διαβάζονται από τον ίδιο τον κώδικα, ώστε να μην αλλάξει
+        ποτέ ένα πρόγραμμα που δεν ήρθε από το AlgoLab. None: δεν είναι δικό του."""
+        lines = [line.strip() for line in code.split("\n")]
+        a = next((a for a in lab.ALGOS if f"! {a.title} — AlgoLab" in lines), None)
+        n = next((int(m[1]) for m in (re.fullmatch(r"Ν\s*=\s*(\d{1,4})", line) for line in lines) if m), 0)
+        if a is None or not n or auto_inputs(code) is None:
+            return {"code": None}
+        return {"code": lab.set_auto_inputs(code, lab.make_inputs(a, n, kind, key, random.Random()))}
+
+    @staticmethod
+    def _lab_measure(algo, n, kind):
+        """Μετρήσεις ενός αλγορίθμου, στα ίδια δεδομένα με τους άλλους (όπως το CompareDialog.run των Windows)."""
+        a, rng = lab.ALGO_BY_ID[algo], random.Random(1000 + n)
+        data = lab.make_data(n, kind, rng)
+        if a.kind == "sort":
+            return lab.measure(a.code(n, data), data)
+        keys, data = [rng.choice(data) for _ in range(10)], sorted(data)
+        runs = [lab.measure(a.code(n, data + [k]), data + [k]) for k in keys]
+        return {m: round(sum(r[m] for r in runs) / len(runs), 1) for m in runs[0]}
 
     # ---------- εκτέλεση ----------
     def start(self, code, random_inputs=False):

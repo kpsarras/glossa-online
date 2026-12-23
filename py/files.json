@@ -15,6 +15,7 @@
  "app/glossa/lexer.py",
  "app/glossa/parser.py",
  "app/keywords.py",
+ "app/lab.py",
  "app/markers.py",
  "app/randinput.py",
  "app/trace.py"

@@ -24,16 +24,23 @@ COPY = ["app/__init__.py", "app/keywords.py", "app/coach.py", "app/trace.py",
         "app/glossa/__init__.py", "app/glossa/analyzer.py", "app/glossa/ast.py", "app/glossa/errors.py",
         "app/glossa/flowtext.py", "app/glossa/interpreter.py", "app/glossa/lexer.py", "app/glossa/parser.py"]
 
-# αρχείο -> (νέο αρχείο, imports, ονόματα που κρατάμε· None = ό,τι υπάρχει πριν από το πρώτο import του PySide6)
-PARTS = {
-    "app/algolab.py": ("app/markers.py", "import re\nimport unicodedata\nfrom dataclasses import dataclass\n",
-                       ["_norm", "_INPUT_RE", "_REGION_RE", "auto_inputs", "Region", "regions", "eval_bound"]),
-    "app/arrayview.py": ("app/arrays.py", "from .glossa import GlossaError\nfrom .glossa import ast as A\n"
+# (αρχείο, νέο αρχείο, imports, ονόματα που κρατάμε· None = ό,τι υπάρχει πριν από το πρώτο import του PySide6)
+PARTS = [
+    ("app/algolab.py", "app/lab.py", "import random\nfrom dataclasses import dataclass\n\n"
+                                     "from .glossa import GlossaError, InputRequest, Interpreter, StepEvent, parse\n"
+                                     "from .markers import _INPUT_RE, _norm\n",
+     ["_HEAD", "_PRINT", "_BUBBLE", "_SELECTION", "_INSERTION", "_SEARCH_TAIL", "_LINEAR", "_BINARY", "_BUBBLE_FLAG", "_MINMAX",
+      "_ABOVE_AVG", "_REVERSE", "_MERGE", "_PARALLEL", "_ROWS2D", "NAMES", "merge_m", "_gen_merge", "_gen_parallel", "_gen_rows2d",
+      "Algo", "ALGOS", "LIBRARY_GROUPS", "KIND_ICON", "ALGO_BY_ID", "DATA_KINDS", "KEY_MODES", "make_data", "make_inputs",
+      "set_auto_inputs", "measure", "METRICS"]),
+    ("app/algolab.py", "app/markers.py", "import re\nimport unicodedata\nfrom dataclasses import dataclass\n",
+     ["_norm", "_INPUT_RE", "_REGION_RE", "auto_inputs", "Region", "regions", "eval_bound"]),
+    ("app/arrayview.py", "app/arrays.py", "from .glossa import GlossaError\nfrom .glossa import ast as A\n"
                                           "from .glossa.interpreter import Interpreter\n",
                          ["ArrayInsight", "changed_positions"]),
-    "app/randinput.py": ("app/randinput.py", "", None),
-    "app/theme.py": ("app/colors.py", "", ["UI_LIGHT", "UI_DARK", "SHAPES_LIGHT", "SHAPES_DARK"]),
-    "app/flowchart.py": ("app/flowchart.py",
+    ("app/randinput.py", "app/randinput.py", "", None),
+    ("app/theme.py", "app/colors.py", "", ["UI_LIGHT", "UI_DARK", "SHAPES_LIGHT", "SHAPES_DARK"]),
+    ("app/flowchart.py", "app/flowchart.py",
                          "from qtlite import (QBrush, QColor, QFont, QFontMetricsF, QGraphicsScene, QPainterPath, QPen, QPointF,\n"
                          "                    QPolygonF, QRectF, Qt, theme)\n\n"
                          "from .glossa import ast as A\nfrom .glossa.flowtext import SYMBOL, expr_text, target_text\n"
@@ -41,7 +48,7 @@ PARTS = {
                          ["GAP", "SIDE", "JOIN", "MAX_TEXT", "HIGHLIGHT", "HIGHLIGHT_DARK", "highlight_color", "LABELS",
                           "LAYOUTS", "LAYOUT", "set_layout", "set_labels", "Ctx", "Frag", "Box", "Diamond", "Seq", "IfFrag",
                           "ChainFrag", "WhileFrag", "RepeatFrag", "Builder", "render"]),
-}
+]
 
 
 # Το εγχειρίδιο των Windows αναφέρει και εργαλεία που η online έκδοση δεν έχει (ή τα ανοίγει αλλιώς).
@@ -49,7 +56,6 @@ PARTS = {
 MANUAL_CHANGES = [
     (" Στο Glossa++: **Ctrl+Shift+F** τις διορθώνει αυτόματα.", " Στο Glossa++ μπαίνουν αυτόματα καθώς γράφεις."),
     (" Ο αυτόματος έλεγχος ασκήσεων αγνοεί αυτά τα μηνύματα.", ""),
-    (" Στο **AlgoLab (Ctrl+L)** υπάρχουν έτοιμα, με οπτικοποίηση.", ""),
     ("- **Ctrl+Shift+N**: νέος αλγόριθμος.", "- Νέος αλγόριθμος: κουμπί «Νέο» → «Νέος αλγόριθμος»."),
     (", **F6** λειτουργία πρόβλεψης.", "."),
     ("- Πίνακας τιμών (δεξιά) και **F9** για πίνακες.", "- Καρτέλα «Πίνακας τιμών» (δεξιά) και **F9** για πίνακες."),
@@ -144,7 +150,7 @@ def main():
         raise SystemExit(f"Ο φάκελος {src} δεν μοιάζει με το GlossaPlusPlus.")
     # πρώτα διαβάζονται όλα· αν λείπει κάτι, δεν αλλάζει τίποτα εδώ
     files = {rel: (src / rel).read_text("utf-8") for rel in COPY}
-    for rel, (new, imports, names) in PARTS.items():
+    for rel, new, imports, names in PARTS:
         files[new] = (f'"""Απόσπασμα από το {rel} της έκδοσης Windows (tools/sync_core.py)."""\n{imports}\n\n'
                       + extract((src / rel).read_text("utf-8"), names))
     shutil.rmtree(OUT / "app", ignore_errors=True)
