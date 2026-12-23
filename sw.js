@@ -10,9 +10,9 @@ const APP = ['./', 'css/style.css', 'js/app.js', 'js/editor.js', 'js/files.js', 
 const LIBS = ['vendor/codemirror.js', ...['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json'].map(n => 'vendor/pyodide/' + n)];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
-  const py = (await (await fetch('py/files.json')).json()).map(n => 'py/' + n);
-  const examples = (await (await fetch('data/language.json')).json()).examples.map(x => 'examples/' + x.file);
-  await (await caches.open(APP_CACHE)).addAll([...APP, ...py, ...examples]);
+  const py = (await (await fetch('py/files.json', {cache: 'no-cache'})).json()).map(n => 'py/' + n);
+  const examples = (await (await fetch('data/language.json', {cache: 'no-cache'})).json()).examples.map(x => 'examples/' + x.file);
+  await (await caches.open(APP_CACHE)).addAll([...APP, ...py, ...examples].map(u => new Request(u, {cache: 'no-cache'})));
   await (await caches.open(VENDOR_CACHE)).addAll(LIBS);
   await self.skipWaiting();
 })()));
@@ -30,9 +30,15 @@ self.addEventListener('fetch', e => {
     const cache = await caches.open(vendor ? VENDOR_CACHE : APP_CACHE);
     if (vendor) { const hit = await cache.match(request); if (hit) return hit; }
     try {
-      const r = await fetch(request);
+      // Το GitHub Pages αφήνει τον browser να κρατά αρχεία 10 λεπτά: μετά από ενημέρωση θα έσμιγε νέα σελίδα με παλιό
+      // κώδικα. Με no-cache ρωτά κάθε φορά αν άλλαξαν (αν όχι, δεν ξανακατεβαίνουν).
+      const r = await fetch(request, vendor ? {} : {cache: 'no-cache'});
       if (r.ok) e.waitUntil(cache.put(request, r.clone()));
-      return r;
+      if (vendor || !r.ok || r.redirected) return r;
+      // το ίδιο ισχύει και για τη μνήμη της καρτέλας, που αλλιώς δίνει το παλιό αρχείο χωρίς να ρωτήσει εδώ
+      const headers = new Headers(r.headers);
+      headers.set('Cache-Control', 'no-cache');
+      return new Response(r.body, {status: r.status, statusText: r.statusText, headers});
     } catch (err) {
       const hit = await cache.match(request, {ignoreSearch: true});
       if (hit) return hit;

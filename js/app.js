@@ -265,6 +265,8 @@ const actions = {
   settings: openSettings,
 };
 async function act(name) {
+  // κουμπί νεότερης έκδοσης με παλιότερο κώδικα στη μνήμη του browser
+  if (!actions[name]) return toast('Βγήκε νέα έκδοση. Κάνε ανανέωση της σελίδας (Ctrl+F5).');
   try { await actions[name](); }
   catch (e) { console.error(e); toast('Δεν έγινε: ' + e.message); }
 }
