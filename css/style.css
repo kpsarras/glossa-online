@@ -226,6 +226,13 @@ dialog td { padding:3px 14px 3px 0; }
 kbd, code { font:12.5px var(--mono); padding:1px 5px; border:1px solid var(--border); border-radius:5px; background:var(--surface2); }
 .actions { display:flex; align-items:center; gap:10px; }
 
+/* ---------- κοινοποίηση με link ---------- */
+#linked { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 12px; background:var(--accent-soft); color:var(--accent-text); border-bottom:1px solid var(--border); font-size:13px; }
+#linked-text { overflow-wrap:anywhere; min-width:0; }
+#share { width:min(560px,calc(100vw - 24px)); } #share section { display:grid; gap:6px; } #share h3 { font-size:14px; }
+.share-row { display:flex; flex-wrap:wrap; gap:8px; } .share-row input { flex:1 1 220px; min-width:0; padding:7px 10px; border:1px solid var(--border); border-radius:7px; background:var(--input); font:13px var(--mono); }
+#kept-list { display:grid; gap:4px; max-height:190px; overflow:auto; } #kept-list button { display:flex; justify-content:space-between; gap:12px; padding:7px 10px; text-align:left; overflow-wrap:anywhere; border-color:var(--border); } #kept-list .sub { white-space:nowrap; }
+
 /* ---------- εκτύπωση ---------- */
 #print { width:min(1080px,calc(100vw - 24px)); height:min(780px,calc(100vh - 24px)); }
 #print form { height:100%; padding:0; gap:0; grid-template-columns:330px minmax(0,1fr); }
@@ -269,7 +276,7 @@ body:not(.printing) > .sheet { display:none; }
 }
 
 /* ---------- μικρότερες οθόνες ---------- */
-@media (max-width:1080px) { .toolbar { flex-wrap:wrap; } }
+@media (max-width:1190px) { .toolbar { flex-wrap:wrap; } }
 @media (max-width:1680px) { .tool:not(.icon) span { display:none; } }
 @media (max-width:820px) {
   html, body { height:auto; } body { display:block; }

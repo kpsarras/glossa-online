@@ -8,6 +8,7 @@ import * as flowPage from './flow-window.js';
 import * as printing from './print.js';
 import * as manual from './manual.js';
 import * as lab from './lab.js';
+import * as share from './share.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -197,6 +198,76 @@ async function save() {
 const remember = () => store.set('draft', {code: ed.code(), name: file.name, saved});
 let draftTimer;
 
+// ================= κοινοποίηση με link =================
+// store «linked»: το πρόγραμμα όπως ήρθε από το τελευταίο link και ο κώδικας (own) που υπήρχε πριν από αυτό
+const titleOf = (code, name) => (name ?? files.suggestedName(code, false)).replace(/\.\w+$/, '');
+async function openShare() {
+  const code = ed.code(), link = await share.makeLink(code, file.name);
+  $('share-link').value = link;
+  $('share-send').hidden = !navigator.share;
+  $('share-note').textContent = link.length > share.LONG
+    ? `Το link είναι μεγάλο (${link.length.toLocaleString('el')} χαρακτήρες) και κάποιες εφαρμογές ίσως το κόψουν. Αν δεν ανοίξει, στείλε το πρόγραμμα ως αρχείο.`
+    : 'Ο κώδικας βρίσκεται μέσα στο ίδιο το link και δεν ανεβαίνει πουθενά. Αν αλλάξεις το πρόγραμμα, φτιάξε νέο link.';
+  const list = share.kept(store);
+  $('kept').hidden = !list.length;
+  $('kept-list').replaceChildren(...list.map(k => {
+    const b = el('button', '', titleOf(k.code, k.name));
+    b.type = 'button';
+    b.append(el('span', 'sub', new Date(k.time).toLocaleString('el-GR', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'})));
+    b.onclick = () => { $('share').close(); restore(k); };
+    return b;
+  }));
+  $('share').showModal();
+  $('share-link').select();
+}
+$('share-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('share-link').value); $('share-note').textContent = 'Αντιγράφηκε. Κάνε επικόλληση όπου θέλεις να το στείλεις.'; }
+  catch { $('share-link').select(); $('share-note').textContent = 'Ο browser δεν επέτρεψε την αντιγραφή. Το link είναι επιλεγμένο: πάτα Ctrl+C.'; }
+};
+$('share-send').onclick = () => navigator.share({title: titleOf(ed.code(), file.name) + ' · Glossa++', url: $('share-link').value}).catch(() => { /* το ακύρωσε */ });
+
+/** Κρατά ό,τι υπάρχει στον επεξεργαστή, αν είναι δουλειά του χρήστη. Επιστρέφει τον κώδικα που κρατήθηκε. */
+function keepOwn() {
+  const code = ed.code();
+  if (!code.trim() || code === PROGRAM || code === ALGORITHM || code === store.get('linked')?.code) return null;
+  return share.keep(store, {code, name: file.name}) ? code : null;
+}
+async function idle() {
+  if (state !== 'idle') actions.stop();
+  while (state !== 'idle') await new Promise(r => setTimeout(r, 30));
+}
+async function openLink() {
+  if (!share.isLink(location.hash)) return;
+  const hash = location.hash;
+  history.replaceState(null, '', location.pathname + location.search);       // η ανανέωση να μη σβήνει όσα γράφονται μετά
+  let shared;
+  try { shared = await share.readLink(hash); }
+  catch (e) { console.warn(e); return toast('Το link δεν είναι ολόκληρο και δεν άνοιξε. Ζήτησε να σου το ξαναστείλουν.'); }
+  await idle();
+  if (shared.code === ed.code()) return;
+  const own = keepOwn() ?? (ed.code() === store.get('linked')?.code ? store.get('linked').own : null);
+  load(shared.code, shared.name);
+  store.set('linked', {code: shared.code, title: titleOf(shared.code, shared.name), own});
+  remember();
+  showLinked();
+}
+async function restore(item) {
+  await idle();
+  keepOwn();
+  share.forget(store, item.code);
+  store.set('linked', null);
+  load(item.code, item.name);
+  remember();
+  showLinked();
+}
+function showLinked() {
+  const l = store.get('linked'), own = !!l?.own && share.kept(store).some(k => k.code === l.own);
+  $('linked').hidden = !l || !!l.hidden;
+  $('linked-back').hidden = !own;
+  if (l) $('linked-text').textContent = `Από link: ${l.title}.` + (own ? ' Το δικό σου πρόγραμμα κρατήθηκε.' : '');
+}
+addEventListener('hashchange', openLink);
+
 let toastTimer;
 function toast(text) {
   $('message').textContent = text;
@@ -214,6 +285,9 @@ const actions = {
   },
   save,
   print: () => printing.open(),
+  share: openShare,
+  'linked-back'() { const own = share.kept(store).find(k => k.code === store.get('linked')?.own); if (own) restore(own); },
+  'linked-close'() { store.set('linked', {...store.get('linked'), hidden: true}); showLinked(); },
   'print-trace': () => printing.open('trace'),
   'print-flow': () => printing.open('flow'),
   check() {
@@ -554,6 +628,8 @@ showTab('vars');
 renderPalette();
 applySettings();
 setState('idle');
+showLinked();
+openLink();
 $('version').textContent = `Διερμηνευτής ${L.version} · ${L.author}`;
 addEventListener('pagehide', remember);
 

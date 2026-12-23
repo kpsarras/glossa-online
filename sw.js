@@ -4,9 +4,9 @@
 const VENDOR = 'pyodide-314.0.8-1';
 const PREFIX = 'glossa-online-';              // κοινό origin με τις άλλες σελίδες στο github.io: μόνο δικά μας ονόματα
 const APP_CACHE = PREFIX + 'app', VENDOR_CACHE = PREFIX + VENDOR;
-const APP = ['./', 'css/style.css', 'sketch.html', 'flow.html', 'css/flow.css', 'js/flow-page.js', 'js/flow-window.js', 'css/sketch.css', 'js/sketch.js', 'js/sketch-model.js', 'js/download.js', 'data/sketch-icons.json', 'js/app.js', 'js/editor.js', 'js/files.js', 'js/flow.js', 'js/fonts.js', 'js/print.js', 'js/lab.js', 'js/manual.js', 'js/language.js', 'js/panels.js', 'js/worker.js',
+const APP = ['./', 'css/style.css', 'sketch.html', 'flow.html', 'css/flow.css', 'js/flow-page.js', 'js/flow-window.js', 'css/sketch.css', 'js/sketch.js', 'js/sketch-model.js', 'js/download.js', 'data/sketch-icons.json', 'js/app.js', 'js/editor.js', 'js/files.js', 'js/flow.js', 'js/fonts.js', 'js/print.js', 'js/lab.js', 'js/share.js', 'js/manual.js', 'js/language.js', 'js/panels.js', 'js/worker.js',
   'data/language.json', 'data/manual.json', 'py/files.json', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
-  ...['new', 'open', 'save', 'check', 'step', 'stop', 'play', 'sun', 'moon', 'manual', 'flowchart', 'print', 'examples', 'sketch', 'algolab'].map(n => `icons/${n}.svg`)];
+  ...['new', 'open', 'save', 'check', 'step', 'stop', 'play', 'sun', 'moon', 'manual', 'flowchart', 'print', 'examples', 'sketch', 'algolab', 'share'].map(n => `icons/${n}.svg`)];
 const LIBS = ['vendor/codemirror.js', ...['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json'].map(n => 'vendor/pyodide/' + n)];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
