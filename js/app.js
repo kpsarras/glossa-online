@@ -19,6 +19,10 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem('glossa-online/' + key)); } catch { return null; } },
   set(key, value) { try { localStorage.setItem('glossa-online/' + key, JSON.stringify(value)); } catch { /* ιδιωτική περιήγηση */ } },
 };
+// Ο Μέντωρ-ΑΙ είναι σε δοκιμή: φαίνεται μόνο σε browser που άνοιξε μία φορά τη σελίδα με ?mentor (?mentor=off τον κρύβει)
+const wanted = new URLSearchParams(location.search).get('mentor');
+if (wanted !== null) store.set('trial', wanted !== 'off');
+const trial = wanted !== null ? wanted !== 'off' : !!store.get('trial');
 const settings = {
   theme: 'light', size: 15, decimals: -1, warnings: true, upper: true, latin: true, autoArrays: true, foldLatin: false,
   goto: false, speed: 5, flowLabels: 'ΝΑΙ/ΟΧΙ', flowLayout: 'lr', palette: innerWidth > 1250, ...store.get('settings'),
@@ -361,6 +365,7 @@ const actions = {
     if (!sketchWindow) toast('Ο browser εμπόδισε το παράθυρο του Προχείρου. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
   },
   mentor() {
+    if (!trial) return;
     toggleTab('mentor');
     if (tab !== 'mentor') return;
     if (matchMedia('(max-width:820px)').matches) $('side').scrollIntoView({block: 'end'});
@@ -439,7 +444,7 @@ manual.setup({
   },
 });
 
-const TABS = ['vars', 'trace', 'arrays', 'flow', 'mentor'];
+const TABS = ['vars', 'trace', 'arrays', 'flow', ...(trial ? ['mentor'] : [])];
 function showTab(name) {
   if (name !== tab) tabBefore = tab;
   tab = name;
@@ -584,6 +589,7 @@ function splitter(id, part, variable, measure, min, max) {
 splitter('split-col', 'side', '--side', e => $('work').getBoundingClientRect().right - e.clientX - 12, 240, () => innerWidth * .6);
 splitter('split-row', 'console', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
 
+if (trial) for (const e of document.querySelectorAll('[data-trial]')) e.hidden = false;
 mentor.setup({store, console: ui.consoleText, toast});
 
 lab.setup({

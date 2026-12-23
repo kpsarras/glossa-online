@@ -35,7 +35,7 @@
     <button class="tool icon" data-act="flow" title="Διάγραμμα ροής (F8)" aria-label="Διάγραμμα ροής"><img src="icons/flowchart.svg" alt=""></button>
     <button class="tool icon" data-menu="menu-lab" title="AlgoLab: έτοιμοι αλγόριθμοι και σύγκριση (Ctrl+L)" aria-label="AlgoLab"><img src="icons/algolab.svg" alt=""></button>
     <button class="tool icon" data-act="sketch" title="Πρόχειρο (F12): σημειώσεις με γραφίδα ή ποντίκι" aria-label="Πρόχειρο"><img src="icons/sketch.svg" alt=""></button>
-    <button class="tool icon" data-act="mentor" title="Μέντωρ-ΑΙ, βοηθός τεχνητής νοημοσύνης (Ctrl+Shift+H)" aria-label="Μέντωρ-ΑΙ"><img src="icons/mentor.svg" alt=""></button>
+    <button class="tool icon" data-act="mentor" data-trial hidden title="Μέντωρ-ΑΙ, βοηθός τεχνητής νοημοσύνης (Ctrl+Shift+H)" aria-label="Μέντωρ-ΑΙ"><img src="icons/mentor.svg" alt=""></button>
     <label class="speed" title="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐢</span><input id="speed" type="range" min="1" max="10" aria-label="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐇</span></label>
   </div>
   <div class="tools end">
@@ -113,7 +113,7 @@
       <button role="tab" id="tab-trace" aria-controls="panel-trace" data-tab="trace">Πίνακας τιμών</button>
       <button role="tab" id="tab-arrays" aria-controls="panel-arrays" data-tab="arrays" title="F9">Πίνακες</button>
       <button role="tab" id="tab-flow" aria-controls="panel-flow" data-tab="flow" title="Διάγραμμα ροής (F8)">Διάγραμμα</button>
-      <button role="tab" id="tab-mentor" aria-controls="panel-mentor" data-tab="mentor" title="Βοηθός τεχνητής νοημοσύνης (Ctrl+Shift+H)">Μέντωρ-ΑΙ</button>
+      <button role="tab" id="tab-mentor" data-trial hidden aria-controls="panel-mentor" data-tab="mentor" title="Βοηθός τεχνητής νοημοσύνης (Ctrl+Shift+H)">Μέντωρ-ΑΙ</button>
     </div>
     <div class="panel" id="panel-vars" role="tabpanel" aria-labelledby="tab-vars"></div>
     <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
@@ -320,7 +320,7 @@
       <tr><td><kbd>F9</kbd><td>Καρτέλα «Πίνακες» και πίσω
       <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd><td>AlgoLab: έτοιμοι αλγόριθμοι· με <kbd>Shift</kbd> νέα δεδομένα
       <tr><td><kbd>F12</kbd><td>Πρόχειρο: σημειώσεις με γραφίδα ή ποντίκι, σε δικό του παράθυρο
-      <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd><td>Μέντωρ-ΑΙ: βοηθός τεχνητής νοημοσύνης, με δικό σου κλειδί
+      <tr data-trial hidden><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd><td>Μέντωρ-ΑΙ: βοηθός τεχνητής νοημοσύνης, με δικό σου κλειδί
       <tr><td>Κλικ στον αριθμό γραμμής<td>Σημείο διακοπής (και <kbd>Ctrl</kbd> <kbd>B</kbd>)
       <tr><td>Βελάκι ανάμεσα στα τμήματα<td>Κρύβει ή επαναφέρει τη δεξιά στήλη και την Οθόνη
       <tr><td><kbd>Ctrl</kbd> <kbd>Space</kbd><td>Λίστα συμπλήρωσης
