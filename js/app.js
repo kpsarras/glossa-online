@@ -3,6 +3,7 @@ import {L, algSpell, normalize} from './language.js';
 import * as ed from './editor.js';
 import * as files from './files.js';
 import * as ui from './panels.js';
+import * as flow from './flow.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -14,7 +15,7 @@ const store = {
 };
 const settings = {
   theme: 'light', size: 15, decimals: -1, warnings: true, upper: true, latin: true, autoArrays: true, foldLatin: false,
-  goto: false, speed: 5, palette: innerWidth > 1250, ...store.get('settings'),
+  goto: false, speed: 5, flowLabels: 'ΝΑΙ/ΟΧΙ', flowLayout: 'lr', palette: innerWidth > 1250, ...store.get('settings'),
 };
 const PROGRAM = 'ΠΡΟΓΡΑΜΜΑ Νέο_πρόγραμμα\nΜΕΤΑΒΛΗΤΕΣ\n    ΑΚΕΡΑΙΕΣ: \nΑΡΧΗ\n    \nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ';
 const ALGORITHM = 'Αλγόριθμος Όνομα\n\nΤέλος Όνομα';
@@ -29,6 +30,7 @@ function applySettings() {
   ed.refreshColours();
   post('configure', {options: settings});
   store.set('settings', settings);
+  refreshFlow();
 }
 
 // ================= διερμηνευτής =================
@@ -44,14 +46,18 @@ function startWorker() {
 }
 function restartWorker(message) {
   worker.terminate();
+  flowWaiting.clear();
   startWorker();
   hideAsk(null);
+  ed.showExecLine(null);
+  flow.highlight(null);
   setState('idle');
   ui.write([[message, 'info', false]]);
 }
 
 const on = {
-  ready() { ready = true; setState(state); },
+  ready() { ready = true; setState(state); refreshFlow(); },
+  flow({id, data}) { flowWaiting.get(id)?.(data); flowWaiting.delete(id); },
   failed({message}) {
     $('state').textContent = 'Σφάλμα φόρτωσης';
     ui.write([['Ο διερμηνευτής δεν φορτώθηκε. Έλεγξε τη σύνδεση και ξαναφόρτωσε τη σελίδα.', 'error', true], ['    ' + message, 'normal', false]]);
@@ -69,13 +75,14 @@ const on = {
     if (error && (first || state !== 'idle')) ed.goTo(error.line);
   },
   started({arrays}) {
-    if (settings.autoArrays && arrays && tab !== 'arrays') showTab('arrays');
+    if (settings.autoArrays && arrays && tab !== 'arrays' && tab !== 'flow') showTab('arrays');
     else if (!arrays && tab === 'arrays') showTab('vars');
   },
   state({paused, line}) {
     if (line === 'last') line = lastLine;
     if (line) lastLine = line;
     ed.showExecLine(line);
+    flow.highlight(line);
     setState(paused ? 'paused' : 'running');
   },
   view: data => ui.update(data),
@@ -83,6 +90,7 @@ const on = {
     asking = ask;
     setState('input');
     ed.showExecLine(ask.line);
+    flow.highlight(ask.line);
     ui.startWait(ask.name);
     $('ask-name').textContent = ask.name + ' =';
     $('ask-type').textContent = TYPE_HINT[ask.type] ? `(${TYPE_HINT[ask.type]})` : '';
@@ -97,6 +105,7 @@ const on = {
     hideAsk(null);
     if (how === 'stopped') ui.write([['■ Η εκτέλεση διακόπηκε από τον χρήστη.', 'info', false]]);
     ed.showExecLine(null);
+    flow.highlight(null);
     setState('idle');
     if (how === 'check') ui.resetPanels('Διόρθωσε τα λάθη και πάτα ξανά «Εκτέλεση».');
   },
@@ -218,7 +227,7 @@ const actions = {
     post('stop');
     // μια εντολή που υπολογίζει πολλή ώρα (π.χ. τεράστια δύναμη) δεν ακούει τη διακοπή: νέος διερμηνευτής
     clearTimeout(watchdog);
-    watchdog = setTimeout(() => { if (state !== 'idle') { ed.showExecLine(null); restartWorker('■ Η εκτέλεση διακόπηκε από τον χρήστη.'); } }, 1500);
+    watchdog = setTimeout(() => { if (state !== 'idle') { restartWorker('■ Η εκτέλεση διακόπηκε από τον χρήστη.'); } }, 1500);
   },
   clear() { if (state !== 'input') ui.clearConsole(); },
   async 'copy-output'() { await navigator.clipboard.writeText(ui.consoleText()); toast('Αντιγράφηκε η Οθόνη.'); },
@@ -233,6 +242,18 @@ const actions = {
   palette() { settings.palette = !settings.palette; applySettings(); },
   theme() { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; applySettings(); },
   arrays() { showTab(tab === 'arrays' ? tabBefore : 'arrays'); },
+  flow() {
+    showTab(tab === 'flow' ? tabBefore : 'flow');
+    if (tab === 'flow' && matchMedia('(max-width:820px)').matches) $('side').scrollIntoView({block: 'end'});      // στο κινητό είναι πιο κάτω
+  },
+  'flow-wide'() { flowWide = !flowWide; showTab('flow'); },
+  'flow-in': () => flow.zoomBy(1.2),
+  'flow-out': () => flow.zoomBy(1 / 1.2),
+  'flow-fit': flow.fit,
+  'flow-full': flow.fullSize,
+  async 'flow-copy'() { if (await flow.copyImage(paperFlow)) toast('Αντιγράφηκε. Κάνε επικόλληση (Ctrl+V) σε Word ή PowerPoint.'); },
+  'flow-png': () => flow.saveImage(paperFlow, 'png'),
+  'flow-svg': () => flow.saveImage(paperFlow, 'svg'),
   breakpoint: () => ed.toggleBreakpoint(),
   convert() { if (state === 'idle') ed.convertCode(); },
   help: () => $('help').showModal(),
@@ -244,7 +265,7 @@ async function act(name) {
 }
 
 const KEYS = {
-  F1: 'help', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F9: 'arrays', F10: 'step', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
+  F1: 'help', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
   'Ctrl+S': 'save', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
 };
 addEventListener('keydown', e => {
@@ -265,7 +286,7 @@ document.addEventListener('click', e => {
     if (show) {
       const r = opener.getBoundingClientRect();
       m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
-      m.style.top = r.bottom + 4 + 'px';
+      m.style.top = (r.bottom + 4 + m.offsetHeight > innerHeight ? r.top - 4 - m.offsetHeight : r.bottom + 4) + 'px';
       m.querySelector('button').focus();
     }
   }
@@ -275,21 +296,44 @@ document.addEventListener('click', e => {
 $('ask').onsubmit = e => { e.preventDefault(); answer(); };
 
 // ================= καρτέλες, παλέτα, παραδείγματα =================
+const TABS = ['vars', 'trace', 'arrays', 'flow'];
 function showTab(name) {
-  if (name === 'arrays' && tab !== 'arrays') tabBefore = tab;
+  if (name !== tab) tabBefore = tab;
   tab = name;
-  for (const t of ['vars', 'trace', 'arrays']) {
+  $('work').classList.toggle('flow-wide', flowWide && name === 'flow');
+  $('flow-wide').setAttribute('aria-pressed', flowWide);
+  for (const t of TABS) {
     $('panel-' + t).hidden = t !== name;
     $('tab-' + t).setAttribute('aria-selected', t === name);
     $('tab-' + t).tabIndex = t === name ? 0 : -1;
   }
   ui.refresh();
+  refreshFlow();
 }
 document.querySelector('[role=tablist]').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); });
 document.querySelector('[role=tablist]').addEventListener('keydown', e => {
-  const tabs = ['vars', 'trace', 'arrays'], d = {ArrowRight: 1, ArrowLeft: 2}[e.key];
-  if (d) { showTab(tabs[(tabs.indexOf(tab) + d) % 3]); $('tab-' + tab).focus(); }
+  const d = {ArrowRight: 1, ArrowLeft: TABS.length - 1}[e.key];
+  if (d) { showTab(TABS[(TABS.indexOf(tab) + d) % TABS.length]); $('tab-' + tab).focus(); }
 });
+
+// ================= διάγραμμα ροής =================
+// Φτιάχνεται από τον κώδικα όσο η καρτέλα είναι ανοιχτή· σε συντακτικό λάθος μένει το προηγούμενο, ξεθωριασμένο.
+let flowId = 0, flowWide = false, flowCode = '', flowTimer;
+const flowWaiting = new Map();
+const askFlow = (code, dark) => new Promise(resolve => {
+  flowWaiting.set(++flowId, resolve);
+  post('flow', {id: flowId, code, dark, group: $('flow-group').checked, mono: $('flow-mono').checked});
+});
+async function refreshFlow() {
+  clearTimeout(flowTimer);
+  if (tab !== 'flow') return;
+  const code = ed.code(), data = await askFlow(code, settings.theme === 'dark'), latest = flowId;
+  if (!data.error) flowCode = code;
+  if (latest === flowId) flow.show(data);
+}
+const paperFlow = () => askFlow(flowCode, false);          // η εικόνα βγαίνει πάντα με φωτεινά χρώματα
+$('flow-group').onchange = $('flow-mono').onchange = refreshFlow;
+flow.onLine(line => { ed.goTo(line); if (matchMedia('(min-width:821px)').matches) ed.focusEditor(); });
 
 let paletteMode;
 function renderPalette() {
@@ -330,7 +374,7 @@ function openSettings() {
 form.onchange = e => {
   const f = e.target;
   if (f.type === 'checkbox') settings[f.name] = f.checked;
-  else if (f.checkValidity() && f.value !== '') settings[f.name] = Number(f.value);
+  else if (f.checkValidity() && f.value !== '') settings[f.name] = typeof settings[f.name] === 'number' ? Number(f.value) : f.value;
   applySettings();
 };
 $('speed').value = settings.speed;
@@ -368,6 +412,8 @@ ed.createEditor($('editor'), {
     if (paletteMode !== ed.isAlg()) renderPalette();
     clearTimeout(draftTimer);
     draftTimer = setTimeout(remember, 400);
+    clearTimeout(flowTimer);
+    flowTimer = setTimeout(refreshFlow, 500);
   },
   cursor(head) { const p = ed.position(head); $('position').textContent = `Γραμμή ${p.line}, Στήλη ${p.column}`; },
   breakpoints: () => post('breakpoints', {lines: ed.breakpointLines()}),

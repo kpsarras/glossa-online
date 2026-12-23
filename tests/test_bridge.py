@@ -37,6 +37,17 @@ class Bridge(unittest.TestCase):
                 state, out, _ = run(f.read_text("utf-8"), values.get(f.name, []))
                 self.assertEqual(state, "done", out)
 
+    def test_flowchart(self):
+        code = NAME.format("α", "  ΑΝ α > 1 ΤΟΤΕ\n    α <- 1\n    α <- 2\n  ΤΕΛΟΣ_ΑΝ\n  ΚΑΛΕΣΕ Δ")
+        code += "\nΔΙΑΔΙΚΑΣΙΑ Δ\nΑΡΧΗ\n  ΓΡΑΨΕ 1\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ"
+        s = Session()
+        r = json.loads(s.flow(code))
+        self.assertEqual([b["title"] for b in r["blocks"]], ["ΠΡΟΓΡΑΜΜΑ Τ", "ΔΙΑΔΙΚΑΣΙΑ Δ"])
+        self.assertIn([6, 7], [i.get("lines") for i in r["blocks"][0]["items"]])      # μία ομάδα εκχωρήσεων
+        self.assertIn("ΝΑΙ", [i.get("text") for i in r["blocks"][0]["items"]])
+        self.assertNotIn([6, 7], [i.get("lines") for i in json.loads(s.flow(code, False))["blocks"][0]["items"]])
+        self.assertEqual(json.loads(s.flow("ΠΡΟΓΡΑΜΜΑ Τ\nΑΡΧΗ\nΓΡΑΨΕ (\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"))["line"], 3)
+
     def test_step_shows_next_line_and_values(self):
         s = Session()
         s.start(NAME.format("α", "α <- 5\nΓΡΑΨΕ α"))

@@ -1,8 +1,11 @@
 [
  "bridge.py",
+ "qtlite.py",
  "app/__init__.py",
  "app/arrays.py",
  "app/coach.py",
+ "app/colors.py",
+ "app/flowchart.py",
  "app/glossa/__init__.py",
  "app/glossa/analyzer.py",
  "app/glossa/ast.py",

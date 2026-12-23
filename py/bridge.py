@@ -7,7 +7,8 @@ import json
 import sys
 import time
 
-from app import keywords
+import qtlite
+from app import flowchart, keywords
 from app.arrays import ArrayInsight, changed_positions
 from app.coach import find_tips
 from app.glossa import (GlossaError, GlossaRuntimeError, InputRequest, Interpreter, OutputEvent, StepEvent,
@@ -56,6 +57,8 @@ class Session:
         interpreter.set_decimals(o.get("decimals", -1))
         keywords.set_goto(o.get("goto", False))
         keywords.set_fold_names(o.get("foldLatin", False))
+        flowchart.set_labels(o.get("flowLabels", "ΝΑΙ/ΟΧΙ"))
+        flowchart.set_layout(flowchart.LAYOUTS[o.get("flowLayout") == "classic"])
 
     # ---------- έλεγχος ----------
     def _check(self, code, for_run):
@@ -103,6 +106,37 @@ class Session:
     def check(self, code):
         program, out, marks = self._check(code, False)
         return json.dumps({"ok": program is not None, "out": out, "marks": marks})
+
+    # ---------- διάγραμμα ροής ----------
+    def set_measure(self, function):
+        qtlite.measure = function
+
+    def flow(self, code, group=True, mono=False, dark=False):
+        """Ένα διάγραμμα για το πρόγραμμα και ένα για κάθε υποπρόγραμμα. Δεν επηρεάζει εκτέλεση που βρίσκεται σε εξέλιξη."""
+        qtlite.theme.dark = dark
+        try:
+            program = parse(code)
+            blocks = [program.main, *program.subprograms.values()]
+            return json.dumps({"blocks": [self._flow(b, program, group, mono) for b in blocks],
+                               "highlight": flowchart.highlight_color()})
+        except GlossaError as e:
+            return json.dumps({"error": e.message, "line": e.line})
+        except RecursionError:
+            return json.dumps({"error": "Το πρόγραμμα είναι υπερβολικά σύνθετο για διάγραμμα.", "line": None})
+
+    @staticmethod
+    def _flow(block, program, group, mono):
+        scene = qtlite.QGraphicsScene()
+        ctx = flowchart.render(scene, block, group, mono, program.algorithm)
+        for line, items in ctx.items_by_line.items():
+            for item in items:
+                item.data.setdefault("lines", []).append(line)
+        if block is program.main:
+            kind = "Αλγόριθμος" if program.algorithm else "ΠΡΟΓΡΑΜΜΑ"
+        else:
+            kind = keywords.BLOCK_NAMES[block.kind][0].capitalize() if program.algorithm else block.kind
+        return {"title": f"{kind} {block.text}", "name": block.text, "from": block.line, "to": block.end_line or block.line,
+                "box": scene.box(20), "items": [i.data for i in sorted(scene.items, key=lambda i: i.z)]}
 
     # ---------- εκτέλεση ----------
     def start(self, code, random_inputs=False):

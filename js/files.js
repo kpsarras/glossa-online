@@ -73,10 +73,14 @@ export async function saveFile(text, name, handle) {
       if (e.name !== 'SecurityError' && e.name !== 'NotAllowedError') throw e;
     }
   }
+  download(new Blob([bytes]), name);
+  return {name, handle: null, ansi, downloaded: true};
+}
+
+export function download(blob, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([bytes]));
+  a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  return {name, handle: null, ansi, downloaded: true};
 }

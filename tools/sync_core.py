@@ -6,7 +6,7 @@
 στον διερμηνευτή διορθώνεται στα Windows και έρχεται εδώ με αυτό το πρόγραμμα.
 
 - Όσα αρχεία δεν χρειάζονται PySide6 αντιγράφονται αυτούσια.
-- Από όσα έχουν και παράθυρα (arrayview, algolab, randinput) κρατάμε μόνο τις συναρτήσεις της λίστας PARTS.
+- Από όσα έχουν και παράθυρα (arrayview, algolab, randinput, theme, flowchart) κρατάμε μόνο τις συναρτήσεις της λίστας PARTS.
 - Οι λέξεις-κλειδιά, η αυτόματη συμπλήρωση και η παλέτα εντολών γράφονται στο data/language.json.
 """
 import ast
@@ -30,6 +30,15 @@ PARTS = {
                                           "from .glossa.interpreter import Interpreter\n",
                          ["ArrayInsight", "changed_positions"]),
     "app/randinput.py": ("app/randinput.py", "", None),
+    "app/theme.py": ("app/colors.py", "", ["UI_LIGHT", "UI_DARK", "SHAPES_LIGHT", "SHAPES_DARK"]),
+    "app/flowchart.py": ("app/flowchart.py",
+                         "from qtlite import (QBrush, QColor, QFont, QFontMetricsF, QGraphicsScene, QPainterPath, QPen, QPointF,\n"
+                         "                    QPolygonF, QRectF, Qt, theme)\n\n"
+                         "from .glossa import ast as A\nfrom .glossa.flowtext import SYMBOL, expr_text, target_text\n"
+                         "from .keywords import alg_spell\n",
+                         ["GAP", "SIDE", "JOIN", "MAX_TEXT", "HIGHLIGHT", "HIGHLIGHT_DARK", "highlight_color", "LABELS",
+                          "LAYOUTS", "LAYOUT", "set_layout", "set_labels", "Ctx", "Frag", "Box", "Diamond", "Seq", "IfFrag",
+                          "ChainFrag", "WhileFrag", "RepeatFrag", "Builder", "render"]),
 }
 
 
@@ -134,7 +143,7 @@ def main():
         lang["examples"].append({"file": f.name, "title": title_of(code), "algorithm": f.suffix.lower() == ".alg"})
     (HERE / "data").mkdir(exist_ok=True)
     (HERE / "data" / "language.json").write_text(json.dumps(lang, ensure_ascii=False, indent=1), "utf-8", newline="\n")
-    listing = ["bridge.py", *sorted(files)]
+    listing = ["bridge.py", "qtlite.py", *sorted(files)]
     (OUT / "files.json").write_text(json.dumps(listing, indent=1), "utf-8", newline="\n")
     print(f"Έτοιμο: Glossa++ {lang['version']}, {len(files)} αρχεία, {len(lang['examples'])} παραδείγματα.")
 

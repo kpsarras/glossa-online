@@ -29,6 +29,7 @@
     <button class="run" data-act="run" title="Εκτέλεση ή συνέχεια (F5)"><img src="icons/play.svg" alt=""><span id="run-label">Εκτέλεση</span></button>
     <button class="tool" data-act="step" title="Επόμενο βήμα, ή παύση αν τρέχει (F10)"><img src="icons/step.svg" alt=""><span>Βήμα</span></button>
     <button class="tool" data-act="stop" title="Διακοπή (Shift+F5 ή Esc)" disabled><img src="icons/stop.svg" alt=""><span>Διακοπή</span></button>
+    <button class="tool icon" data-act="flow" title="Διάγραμμα ροής (F8)" aria-label="Διάγραμμα ροής"><img src="icons/flowchart.svg" alt=""></button>
     <label class="speed" title="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐢</span><input id="speed" type="range" min="1" max="10" aria-label="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐇</span></label>
   </div>
   <div class="tools end">
@@ -43,6 +44,10 @@
   <button data-act="new-algorithm">Νέος αλγόριθμος</button>
 </div>
 <div class="menu" id="menu-examples" hidden></div>
+<div class="menu" id="menu-flow" hidden>
+  <button data-act="flow-png">Εικόνα PNG</button>
+  <button data-act="flow-svg">Διανυσματικό SVG</button>
+</div>
 
 <main id="work">
   <section class="card" id="palette" aria-label="Παλέτα εντολών">
@@ -85,6 +90,7 @@
       <button role="tab" id="tab-vars" aria-controls="panel-vars" data-tab="vars">Μεταβλητές</button>
       <button role="tab" id="tab-trace" aria-controls="panel-trace" data-tab="trace">Πίνακας τιμών</button>
       <button role="tab" id="tab-arrays" aria-controls="panel-arrays" data-tab="arrays" title="F9">Πίνακες</button>
+      <button role="tab" id="tab-flow" aria-controls="panel-flow" data-tab="flow" title="Διάγραμμα ροής (F8)">Διάγραμμα</button>
     </div>
     <div class="panel" id="panel-vars" role="tabpanel" aria-labelledby="tab-vars"></div>
     <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
@@ -99,6 +105,24 @@
       </div>
       <div class="scroll" id="arrays"></div>
       <div class="legend"><span class="read">διαβάζεται</span><span class="write">θα γραφτεί</span><span class="changed">μόλις άλλαξε</span><span class="sorted">στη θέση του</span></div>
+    </div>
+    <div class="panel" id="panel-flow" role="tabpanel" aria-labelledby="tab-flow" hidden>
+      <div class="bar">
+        <select id="flow-block" aria-label="Τμήμα προγράμματος"></select><i class="grow"></i>
+        <button class="mini" data-act="flow-wide" id="flow-wide" aria-pressed="false" title="Περισσότερος χώρος για το διάγραμμα">⤢ Μεγάλο</button>
+      </div>
+      <p class="note error" id="flow-error" hidden></p>
+      <div class="scroll" id="flow"></div>
+      <div class="bar low">
+        <button class="mini" data-act="flow-out" title="Σμίκρυνση (Ctrl + ροδέλα)" aria-label="Σμίκρυνση">−</button>
+        <button class="mini" data-act="flow-in" title="Μεγέθυνση (Ctrl + ροδέλα)" aria-label="Μεγέθυνση">+</button>
+        <button class="mini" data-act="flow-fit" title="Χωράει όλο το διάγραμμα">Όλο</button>
+        <button class="mini" data-act="flow-full" title="Πραγματικό μέγεθος">100%</button>
+        <button class="mini" data-act="flow-copy" title="Για επικόλληση σε Word ή PowerPoint">Αντιγραφή εικόνας</button>
+        <button class="mini" data-menu="menu-flow">Αποθήκευση…</button>
+        <label class="check" title="Διαδοχικές εκχωρήσεις (<-) σε ένα κοινό ορθογώνιο"><input type="checkbox" id="flow-group" checked> Ομαδοποίηση εκχωρήσεων</label>
+        <label class="check" title="Χωρίς χρώματα, για εκτύπωση ή φύλλο εργασίας"><input type="checkbox" id="flow-mono"> Ασπρόμαυρο</label>
+      </div>
     </div>
   </section>
 </main>
@@ -118,6 +142,8 @@
     <label class="check"><input type="checkbox" name="upper"> Μικρά σε ΚΕΦΑΛΑΙΑ καθώς πληκτρολογώ</label>
     <label class="check"><input type="checkbox" name="latin"> Διόρθωση λέξεων γραμμένων με αγγλικά (grapse → ΓΡΑΨΕ)</label>
     <label class="check"><input type="checkbox" name="autoArrays"> Άνοιγμα της καρτέλας «Πίνακες» όταν το πρόγραμμα έχει πίνακα</label>
+    <label>Ετικέτες στο διάγραμμα ροής <select name="flowLabels"><option>ΝΑΙ/ΟΧΙ</option><option>ΑΛΗΘΗΣ/ΨΕΥΔΗΣ</option><option>Α/Ψ</option></select></label>
+    <label>Διακλάδωση ρόμβων <select name="flowLayout"><option value="lr">ΑΛΗΘΗΣ δεξιά, ΨΕΥΔΗΣ αριστερά</option><option value="classic">Κλασική (σώμα βρόχου προς τα κάτω)</option></select></label>
     <label class="check"><input type="checkbox" name="foldLatin"> Λατινικό A = ελληνικό Α στα ονόματα</label>
     <label class="check"><input type="checkbox" name="goto"> GOTO (μόνο για επίδειξη)</label>
     <div class="actions"><button type="button" class="mini" data-act="convert">Κεφαλαία σε όλο τον κώδικα</button><i class="grow"></i><button class="primary">Κλείσιμο</button></div>
@@ -134,6 +160,7 @@
       <tr><td><kbd>Ctrl</kbd> <kbd>F10</kbd><td>Εκτέλεση μέχρι τον κέρσορα
       <tr><td><kbd>Shift</kbd> <kbd>F5</kbd> ή <kbd>Esc</kbd><td>Διακοπή
       <tr><td><kbd>F7</kbd><td>Έλεγχος χωρίς εκτέλεση
+      <tr><td><kbd>F8</kbd><td>Διάγραμμα ροής και πίσω· κλικ σε σχήμα δείχνει τη γραμμή του
       <tr><td><kbd>F9</kbd><td>Καρτέλα «Πίνακες» και πίσω
       <tr><td>Κλικ στον αριθμό γραμμής<td>Σημείο διακοπής (και <kbd>Ctrl</kbd> <kbd>B</kbd>)
       <tr><td><kbd>Ctrl</kbd> <kbd>Space</kbd><td>Λίστα συμπλήρωσης

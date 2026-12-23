@@ -1,6 +1,7 @@
 // Ο διερμηνευτής σε δικό του νήμα, ώστε η σελίδα να μην παγώνει ούτε σε ατέρμονο βρόχο.
 // Η Python τρέχει μέσα στον browser με το Pyodide· ο ρυθμός (συνεχώς, αργά, βήμα-βήμα) ρυθμίζεται εδώ.
 import {loadPyodide} from '../vendor/pyodide/pyodide.mjs';
+import {FLOW_FONTS} from './fonts.js';
 
 const DELAYS = {1: 1500, 2: 1000, 3: 700, 4: 450, 5: 300, 6: 180, 7: 100, 8: 50, 9: 15};   // όπως στα Windows
 const MAX_SPEED = 10, SLICE_MS = 40, MAX_UNREAD = 3;
@@ -29,6 +30,8 @@ async function boot() {
   }
   py.runPython('import sys; sys.path.insert(0, "/glossa")');
   session = py.pyimport('bridge').session;
+  const pen = new OffscreenCanvas(1, 1).getContext('2d');
+  session.set_measure((text, kind) => { pen.font = FLOW_FONTS[kind]; return pen.measureText(text).width; });
   send('ready');
 }
 
@@ -77,6 +80,7 @@ const actions = {
     send('out', {lines: r.out, top: true});
     send('marks', {marks: r.marks, first: true});
   },
+  flow(m) { send('flow', {id: m.id, data: JSON.parse(session.flow(m.code, m.group, m.mono, m.dark))}); },
   start(m) {
     ({speed, breakpoints} = m);
     runTo = m.runTo ?? 0;
