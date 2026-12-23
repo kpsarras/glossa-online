@@ -269,10 +269,17 @@ const actions = {
   async 'flow-copy'() { if (await flow.copyImage(paperFlow)) toast('Αντιγράφηκε. Κάνε επικόλληση (Ctrl+V) σε Word ή PowerPoint.'); },
   'flow-png': () => flow.saveImage(paperFlow, 'png'),
   'flow-svg': () => flow.saveImage(paperFlow, 'svg'),
+  sketch() {
+    // ίδιο όνομα παραθύρου: αν είναι ήδη ανοιχτό, έρχεται μπροστά όπως το άφησες
+    if (sketchWindow && !sketchWindow.closed) return sketchWindow.focus();
+    sketchWindow = window.open('sketch.html', 'glossa-online-sketch', `popup,width=${Math.min(1100, screen.availWidth - 40)},height=${Math.min(760, screen.availHeight - 60)}`);
+    if (!sketchWindow) toast('Ο browser εμπόδισε το παράθυρο του Προχείρου. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
+  },
   breakpoint: () => ed.toggleBreakpoint(),
   convert() { if (state === 'idle') ed.convertCode(); },
   settings: openSettings,
 };
+let sketchWindow = null;
 async function act(name) {
   // κουμπί νεότερης έκδοσης με παλιότερο κώδικα στη μνήμη του browser
   if (!actions[name]) return toast('Βγήκε νέα έκδοση. Κάνε ανανέωση της σελίδας (Ctrl+F5).');
@@ -281,7 +288,7 @@ async function act(name) {
 }
 
 const KEYS = {
-  F1: 'manual', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
+  F1: 'manual', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', F12: 'sketch', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
   'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
 };
 addEventListener('keydown', e => {

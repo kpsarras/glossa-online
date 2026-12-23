@@ -1,7 +1,7 @@
 // Διάγραμμα ροής: τα σχήματα έρχονται έτοιμα (θέσεις, χρώματα) από το app/flowchart.py και εδώ γίνονται SVG.
 import {FLOW_FONTS} from './fonts.js';
 import {el} from './panels.js';
-import {download} from './files.js';
+import {download} from './download.js';
 
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';

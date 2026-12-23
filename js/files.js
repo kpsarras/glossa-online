@@ -1,5 +1,6 @@
 // Άνοιγμα και αποθήκευση .glo/.alg, συμβατά με το Glossa++ των Windows και τον «Διερμηνευτή της ΓΛΩΣΣΑΣ».
 import {normalize} from './language.js';
+import {download} from './download.js';
 
 const TYPES = [{description: 'Προγράμματα ΓΛΩΣΣΑΣ', accept: {'text/plain': ['.glo', '.gls', '.alg', '.txt']}}];
 
@@ -75,12 +76,4 @@ export async function saveFile(text, name, handle) {
   }
   download(new Blob([bytes]), name);
   return {name, handle: null, ansi, downloaded: true};
-}
-
-export function download(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

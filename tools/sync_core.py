@@ -9,6 +9,7 @@
 - Από όσα έχουν και παράθυρα (arrayview, algolab, randinput, theme, flowchart) κρατάμε μόνο τις συναρτήσεις της λίστας PARTS.
 - Οι λέξεις-κλειδιά, η αυτόματη συμπλήρωση και η παλέτα εντολών γράφονται στο data/language.json
   και το εγχειρίδιο στο data/manual.json (με τις μικρές αλλαγές της λίστας MANUAL_CHANGES).
+- Τα εικονίδια του Προχείρου γράφονται στο data/sketch-icons.json.
 """
 import ast
 import json
@@ -171,6 +172,11 @@ def main():
     (HERE / "data").mkdir(exist_ok=True)
     (HERE / "data" / "language.json").write_text(json.dumps(lang, ensure_ascii=False, indent=1), "utf-8", newline="\n")
     (HERE / "data" / "manual.json").write_text(json.dumps(pages, ensure_ascii=False, indent=1), "utf-8", newline="\n")
+    icons = {}
+    exec(extract((src / "app/sketch_icons.py").read_text("utf-8"), ["SVG"]), icons)
+    # INK/BG: το χρώμα γραμμάτων και φόντου του θέματος
+    icons = {k: " ".join(v.replace("INK", "currentColor").replace("BG", "var(--surface)").split()) for k, v in icons["SVG"].items()}
+    (HERE / "data" / "sketch-icons.json").write_text(json.dumps(icons, ensure_ascii=False, indent=1), "utf-8", newline="\n")
     listing = ["bridge.py", "qtlite.py", *sorted(files)]
     (OUT / "files.json").write_text(json.dumps(listing, indent=1), "utf-8", newline="\n")
     print(f"Έτοιμο: Glossa++ {lang['version']}, {len(files)} αρχεία, {len(lang['examples'])} παραδείγματα.")

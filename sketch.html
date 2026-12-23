@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Πρόχειρο · Glossa++</title>
+<link rel="icon" href="icons/sketch.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/sketch.css">
+<script>
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('glossa-online/settings') ?? '{}').theme ?? 'light'; }
+  catch { document.documentElement.dataset.theme = 'light'; }
+</script>
+</head>
+<body class="sketch">
+<header>
+  <div class="bar">
+    <div class="group" id="tools" role="toolbar" aria-label="Εργαλεία"></div>
+    <div class="group" id="swatches" role="group" aria-label="Χρώμα"></div>
+    <label class="size" title="Το πάχος θυμάται χωριστά για κάθε εργαλείο">Πάχος <input id="size" type="range" min="1" max="12"></label>
+    <div class="group">
+      <button class="mini" data-do="zoom-out" title="Σμίκρυνση (Ctrl+-, ή Ctrl+ροδέλα)" aria-label="Σμίκρυνση">−</button>
+      <button class="mini" id="zoom" data-do="zoom-reset" title="Επαναφορά στο 100% και στην αρχή της σελίδας (Ctrl+0)">100%</button>
+      <button class="mini" data-do="zoom-in" title="Μεγέθυνση (Ctrl++, ή Ctrl+ροδέλα)" aria-label="Μεγέθυνση">+</button>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="group">
+      <button data-do="undo" data-icon="undo" title="Αναίρεση (Ctrl+Z)"></button>
+      <button data-do="redo" data-icon="redo" title="Επανάληψη (Ctrl+Y)"></button>
+      <button data-do="paste" data-icon="paste" title="Επικόλληση αντικειμένων, κειμένου ή εικόνας (Ctrl+V)"></button>
+      <button data-do="clear" data-icon="clear" title="Καθαρισμός: σβήνει ό,τι έχει η σελίδα, αναιρείται (Ctrl+Delete)"></button>
+    </div>
+    <div class="group">
+      <button data-do="prev" data-icon="prev" title="Προηγούμενη σελίδα (PgUp)"></button>
+      <span id="page">Σελίδα 1 / 1</span>
+      <button data-do="next" data-icon="next" title="Επόμενη σελίδα (PgDown)"></button>
+      <button data-do="add-page" data-icon="add_page" title="Νέα κενή σελίδα (Alt+N)"></button>
+      <button data-do="del-page" data-icon="del_page" title="Διαγραφή της τρέχουσας σελίδας"></button>
+    </div>
+    <div class="group">
+      <select id="background" aria-label="Φόντο" title="Φόντο"></select>
+      <button data-do="own-colour" title="Δικό σου χρώμα φόντου" aria-label="Δικό σου χρώμα φόντου" aria-haspopup="true">🎨</button>
+    </div>
+    <div class="group">
+      <button data-do="table" data-icon="table" title="Πίνακας: μονοδιάστατος ή δισδιάστατος, με δείκτες (Alt+T)"></button>
+      <button data-do="fullscreen" data-icon="fullscreen" title="Πλήρης οθόνη (F11), Esc για επιστροφή"></button>
+      <button data-do="save" data-icon="save" title="Αποθήκευση της σελίδας ως εικόνα PNG (Ctrl+S)"></button>
+    </div>
+  </div>
+</header>
+<div id="message" role="status" hidden></div>
+<div class="menu" id="bg-menu" hidden>
+  <button data-own="">Όπως το φόντο</button>
+  <div id="bg-swatches"></div>
+  <label>Άλλο χρώμα <input type="color" id="bg-colour" value="#ffffff"></label>
+</div>
+<canvas id="board" tabindex="0" aria-label="Σελίδα του Προχείρου"></canvas>
+
+<dialog id="text">
+  <form method="dialog">
+    <h2>Κείμενο</h2>
+    <textarea id="text-value" rows="5" aria-label="Κείμενο"></textarea>
+    <div class="actions"><span class="sub">Ctrl+Enter = OK</span><i class="grow"></i><button class="mini big" type="button" data-close>✕ Άκυρο</button><button class="primary big" value="ok">✓ OK</button></div>
+  </form>
+</dialog>
+<dialog id="table">
+  <form method="dialog">
+    <h2>Πίνακας</h2>
+    <label>Είδος <select name="kind"><option value="1">Μονοδιάστατος</option><option value="2">Δισδιάστατος</option></select></label>
+    <label>Όνομα <input name="name" maxlength="12" value="Α"></label>
+    <label>Γραμμές <input type="number" name="rows" min="1" max="20" value="3" required></label>
+    <label>Στήλες (κελιά) <input type="number" name="cols" min="1" max="20" value="6" required></label>
+    <label>Διάταξη <select name="vertical"><option value="">Οριζόντια</option><option value="1">Κάθετα</option></select></label>
+    <label class="check"><input type="checkbox" name="indices" checked> Με δείκτες (1, 2, 3…)</label>
+    <div class="actions"><i class="grow"></i><button class="mini" type="button" data-close>Άκυρο</button><button class="primary" value="ok">Εισαγωγή</button></div>
+  </form>
+</dialog>
+<noscript>Το Πρόχειρο χρειάζεται JavaScript.</noscript>
+<script type="module" src="js/sketch.js"></script>
+</body>
+</html>
