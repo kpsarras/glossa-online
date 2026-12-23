@@ -227,7 +227,7 @@ kbd, code { font:12.5px var(--mono); padding:1px 5px; border:1px solid var(--bor
 .actions { display:flex; align-items:center; gap:10px; }
 
 /* ---------- Μέντωρ-ΑΙ ---------- */
-#panel-mentor > .bar { gap:8px; border-bottom:1px solid var(--border); } #mentor-model { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#panel-mentor > .bar { gap:8px; border-bottom:1px solid var(--border); } #panel-mentor > .bar { flex-wrap:wrap; } #mentor-model { flex:1 1 40px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ai-hello { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:420px; margin:0 auto; padding:28px 16px; text-align:center; } .ai-hello h3, .ai-hello p { flex:1 0 100%; } .ai-hello p { color:var(--muted); }
 .ai-hello h3 { margin:0; font-size:18px; }
 .owl { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#4F46E5,#7C3AED); } .owl svg { width:78%; height:78%; overflow:visible; } .owl.big { width:76px; height:76px; margin:0 calc(50% - 38px); box-shadow:0 6px 18px #4f46e540; }

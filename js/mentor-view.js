@@ -1,6 +1,6 @@
 // Τα στοιχεία του Μέντωρ-ΑΙ, ίδια στη δεξιά στήλη (index.html) και στο δικό του παράθυρο (mentor.html).
 export const PANEL = `
-  <div class="bar"><span class="owl" data-owl="idle"></span><span class="sub" id="mentor-model"></span><i class="grow"></i>
+  <div class="bar"><span class="owl" data-owl="idle"></span><span class="sub" id="mentor-model"></span>
     <button class="mini" data-act="mentor-new" title="Καθαρίζει τη συζήτηση και ξεκινά από την αρχή">Νέα</button>
     <button class="mini" data-act="mentor-key" title="Πάροχος, κλειδί και μοντέλο">🗝 Κλειδί</button>
     <button class="mini" id="mentor-out" data-act="mentor-window" title="Ο Μέντωρ-ΑΙ σε δικό του παράθυρο, με την ίδια συζήτηση" aria-label="Σε νέο παράθυρο">⧉ Παράθυρο</button></div>
