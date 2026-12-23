@@ -23,6 +23,7 @@
     <button class="tool" data-menu="menu-new" title="Νέο πρόγραμμα ή αλγόριθμος"><img src="icons/new.svg" alt=""><span>Νέο</span></button>
     <button class="tool" data-act="open" title="Άνοιγμα αρχείου .glo ή .alg (Ctrl+O)"><img src="icons/open.svg" alt=""><span>Άνοιγμα</span></button>
     <button class="tool" data-act="save" title="Αποθήκευση (Ctrl+S)"><img src="icons/save.svg" alt=""><span>Αποθήκευση</span></button>
+    <button class="tool icon" data-act="print" title="Εκτύπωση ή PDF (Ctrl+P)" aria-label="Εκτύπωση ή PDF"><img src="icons/print.svg" alt=""></button>
     <button class="tool" data-menu="menu-examples" title="Έτοιμα παραδείγματα"><img src="icons/manual.svg" alt=""><span>Παραδείγματα</span></button>
     <i class="sep"></i>
     <button class="tool" data-act="check" title="Έλεγχος χωρίς εκτέλεση (F7)"><img src="icons/check.svg" alt=""><span>Έλεγχος</span></button>
@@ -95,7 +96,8 @@
     <div class="panel" id="panel-vars" role="tabpanel" aria-labelledby="tab-vars"></div>
     <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
       <div class="bar"><label class="check"><input type="checkbox" id="only-changes" checked> Μόνο οι αλλαγές</label><i class="grow"></i>
-        <button class="mini" data-act="copy-trace" title="Για επικόλληση σε Word ή Excel">Αντιγραφή</button></div>
+        <button class="mini" data-act="copy-trace" title="Για επικόλληση σε Word ή Excel">Αντιγραφή</button>
+        <button class="mini" data-act="print-trace">Εκτύπωση</button></div>
       <div class="scroll" id="trace"></div>
     </div>
     <div class="panel" id="panel-arrays" role="tabpanel" aria-labelledby="tab-arrays" hidden>
@@ -120,6 +122,7 @@
         <button class="mini" data-act="flow-full" title="Πραγματικό μέγεθος">100%</button>
         <button class="mini" data-act="flow-copy" title="Για επικόλληση σε Word ή PowerPoint">Αντιγραφή εικόνας</button>
         <button class="mini" data-menu="menu-flow">Αποθήκευση…</button>
+        <button class="mini" data-act="print-flow">Εκτύπωση</button>
         <label class="check" title="Διαδοχικές εκχωρήσεις (<-) σε ένα κοινό ορθογώνιο"><input type="checkbox" id="flow-group" checked> Ομαδοποίηση εκχωρήσεων</label>
         <label class="check" title="Χωρίς χρώματα, για εκτύπωση ή φύλλο εργασίας"><input type="checkbox" id="flow-mono"> Ασπρόμαυρο</label>
       </div>
@@ -150,6 +153,32 @@
   </form>
 </dialog>
 
+<dialog id="print">
+  <form method="dialog">
+    <div class="p-options">
+      <h2>Εκτύπωση ή PDF</h2>
+      <fieldset><legend>Τι θα τυπωθεί</legend>
+        <label class="check"><input type="checkbox" name="code"> Κώδικας (με αριθμούς γραμμών)</label>
+        <label class="check"><input type="checkbox" name="output"> Έξοδος της τελευταίας εκτέλεσης</label>
+        <label class="check"><input type="checkbox" name="trace"> Πίνακας τιμών της τελευταίας εκτέλεσης</label>
+        <label class="check"><input type="checkbox" name="flow"> Διάγραμμα ροής</label>
+        <label class="check"><input type="checkbox" name="subs"> Διαγράμματα και των υποπρογραμμάτων</label>
+        <label class="check"><input type="checkbox" name="color"> Χρώματα σε κώδικα και διάγραμμα</label>
+      </fieldset>
+      <fieldset><legend>Κεφαλίδα</legend>
+        <label class="check"><input type="checkbox" name="header"> Όνομα, τμήμα, ημερομηνία</label>
+        <label>Όνομα <input name="name" autocomplete="off" placeholder="π.χ. Γιάννης Παπαδόπουλος"></label>
+        <label>Τμήμα <input name="class" autocomplete="off" placeholder="π.χ. Γ2"></label>
+      </fieldset>
+      <label>Σελίδα Α4 <select name="landscape"><option value="">Κατακόρυφη</option><option value="1">Οριζόντια</option></select></label>
+      <p class="sub">Για PDF διάλεξε «Αποθήκευση ως PDF» στη θέση του εκτυπωτή, στο παράθυρο που θα ανοίξει. Εκεί είναι και τα αντίτυπα και η διπλή όψη.</p>
+      <p class="sub" id="print-note" role="status"></p>
+      <div class="actions"><button id="print-go" class="primary">Εκτύπωση ή PDF</button><button class="mini" formnovalidate>Άκυρο</button></div>
+    </div>
+    <div id="print-preview" role="region" aria-label="Προεπισκόπηση" tabindex="0"></div>
+  </form>
+</dialog>
+
 <dialog id="help">
   <form method="dialog">
     <h2>Glossa++ online</h2>
@@ -167,6 +196,7 @@
       <tr><td><kbd>Shift</kbd> <kbd>Enter</kbd><td>Συνέχεια της ίδιας εντολής με «&amp;»
       <tr><td><kbd>Ctrl</kbd> <kbd>F</kbd><td>Εύρεση και αντικατάσταση
       <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd> / <kbd>S</kbd><td>Άνοιγμα / αποθήκευση
+      <tr><td><kbd>Ctrl</kbd> <kbd>P</kbd><td>Εκτύπωση ή PDF
     </table>
     <p>Με μια γραμμή <code>! Είσοδος: 5, 8, 12</code> οι ΔΙΑΒΑΣΕ παίρνουν αυτόματα αυτές τις τιμές.</p>
     <div class="actions"><span class="sub" id="version"></span><i class="grow"></i><button class="primary">Κλείσιμο</button></div>

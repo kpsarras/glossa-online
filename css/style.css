@@ -194,6 +194,48 @@ dialog td { padding:3px 14px 3px 0; }
 kbd, code { font:12.5px var(--mono); padding:1px 5px; border:1px solid var(--border); border-radius:5px; background:var(--surface2); }
 .actions { display:flex; align-items:center; gap:10px; }
 
+/* ---------- εκτύπωση ---------- */
+#print { width:min(1080px,calc(100vw - 24px)); height:min(780px,calc(100vh - 24px)); }
+#print form { height:100%; padding:0; gap:0; grid-template-columns:330px minmax(0,1fr); }
+.p-options { display:grid; align-content:start; gap:12px; padding:18px 20px; overflow:auto; }
+.p-options fieldset { display:grid; gap:7px; margin:0; padding:8px 12px 12px; border:1px solid var(--border); border-radius:10px; min-width:0; }
+.p-options legend { padding:0 5px; font-weight:600; }
+.p-options input:not([type=checkbox]) { flex:1; min-width:0; max-width:200px; padding:5px 8px; border:1px solid var(--border); border-radius:7px; background:var(--input); }
+.p-options .check:has(:disabled) { opacity:.5; }
+#print-note:empty { display:none; } #print-note { color:var(--warn); }
+#print-preview { overflow:auto; padding:12px; background:var(--bg); border-left:1px solid var(--border); }
+/* το φύλλο είναι πάντα άσπρο, με τα χρώματα εκτύπωσης των Windows */
+.sheet { color-scheme:light; color:#000; font:10.5pt/1.4 "Segoe UI",system-ui,sans-serif; width:210mm; margin:0 auto; print-color-adjust:exact; -webkit-print-color-adjust:exact;
+  --kw:#0033B3; --ty:#871094; --const:#B35900; --fn:#00627A; --num:#1750EB; --str:#067D17; --cmt:#8C8C8C; --assign:#C0392B; --op:#555; }
+.sheet.landscape { width:297mm; }
+.sheet section { padding:15mm; margin-bottom:12px; background:#fff; box-shadow:0 1px 6px #0004; overflow:hidden; }
+.sheet h1 { margin:0 0 2px; font-size:16pt; line-height:1.25; overflow-wrap:anywhere; }
+.sheet h2 { margin:14px 0 6px; font-size:12.5pt; break-after:avoid; }
+.p-info { color:#444; padding-bottom:6px; margin-bottom:10px; border-bottom:1px solid #999; white-space:pre-wrap; }
+.p-note { color:#777; }
+.p-code { font:9.5pt/1.3 Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace; }
+.p-code div { display:flex; break-inside:avoid; }
+.p-code i { flex:none; width:4.5ch; margin-right:1ch; padding-right:.7ch; text-align:right; font-style:normal; color:#999; border-right:1px solid #999; }
+.p-code div > span { flex:1; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.p-code .g-num { color:var(--num); }
+.p-code:not(.coloured) div > span * { color:inherit; }
+.p-output { margin:0; padding:6px 8px; font:9pt/1.35 Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace; background:#F5F5F5; white-space:pre-wrap; overflow-wrap:anywhere; box-decoration-break:clone; }
+.sheet table { border-collapse:collapse; font:9pt/1.3 Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace; }
+.sheet th, .sheet td { padding:.25em .55em; border:1px solid #888; text-align:center; white-space:pre; } .sheet td:last-child { text-align:left; }
+.sheet table.tight { width:100%; table-layout:fixed; } .sheet .tight th, .sheet .tight td { padding:.2em; white-space:normal; overflow-wrap:anywhere; }
+.sheet .tight th:last-child { width:16%; }
+.sheet th { background:#ECEFF1; } .sheet tr { break-inside:avoid; }
+.sheet svg { display:block; margin:0 auto; break-inside:avoid; }
+body:not(.printing) > .sheet { display:none; }
+@media screen { body > .sheet { display:none; } }
+@media print {
+  html:has(.printing), body.printing { height:auto; display:block; background:#fff !important; color-scheme:light !important; }     /* και στο σκούρο θέμα */
+  body.printing > :not(.sheet) { display:none !important; }
+  body.printing > .sheet { width:auto; }
+  .sheet section { padding:0; margin:0; box-shadow:none; overflow:visible; }
+  .sheet section + section { break-before:page; }
+}
+
 /* ---------- μικρότερες οθόνες ---------- */
 @media (max-width:1420px) { .tool:not(.icon) span { display:none; } }
 @media (max-width:820px) {
@@ -205,5 +247,8 @@ kbd, code { font:12.5px var(--mono); padding:1px 5px; border:1px solid var(--bor
   #left { display:contents; }
   #palette { margin:0; max-height:45vh; }
   #editor-card { height:52vh; } #console-card { height:34vh; } #side { height:46vh; } #side:has(#panel-flow:not([hidden])) { height:72vh; } #work.flow-wide #side { height:96vh; }
+}
+@media (max-width:820px) {
+  #print form { height:auto; grid-template-columns:minmax(0,1fr); } #print-preview { border:0; max-height:70vh; }
 }
 @media (prefers-reduced-motion:reduce) { .caret { animation:none; } }

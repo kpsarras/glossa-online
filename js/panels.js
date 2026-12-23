@@ -139,6 +139,7 @@ function renderTrace() {
   if (trace.truncated && !holder.querySelector('.note')) holder.append(el('p', 'note', `Καταγράφηκαν οι πρώτες ${trace.truncated} γραμμές.`));
   if (added) holder.scrollTop = holder.scrollHeight;
 }
+export const traceTable = () => ({head: traceHead(), rows: trace.rows.map(traceCells), truncated: trace.truncated});
 export async function copyTrace() {
   if (!trace.rows.length) return false;
   const rows = [traceHead(), ...trace.rows.map(traceCells)];

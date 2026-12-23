@@ -4,6 +4,7 @@ import * as ed from './editor.js';
 import * as files from './files.js';
 import * as ui from './panels.js';
 import * as flow from './flow.js';
+import * as printing from './print.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -46,6 +47,7 @@ function startWorker() {
 }
 function restartWorker(message) {
   worker.terminate();
+  for (const resolve of flowWaiting.values()) resolve({error: 'Ο διερμηνευτής ξαναφορτώνεται.'});
   flowWaiting.clear();
   startWorker();
   hideAsk(null);
@@ -202,6 +204,9 @@ const actions = {
     if (f) load(f.text, f.name, f.handle);
   },
   save,
+  print: () => printing.open(),
+  'print-trace': () => printing.open('trace'),
+  'print-flow': () => printing.open('flow'),
   check() {
     if (state !== 'idle') return;
     ui.clearConsole();
@@ -266,7 +271,7 @@ async function act(name) {
 
 const KEYS = {
   F1: 'help', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
-  'Ctrl+S': 'save', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
+  'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
 };
 addEventListener('keydown', e => {
   const key = e.key.startsWith('F') && e.key.length > 1 ? e.key : e.code.replace(/^Key/, '');       // Ctrl+S και με ελληνικό πληκτρολόγιο
@@ -318,18 +323,19 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 
 // ================= διάγραμμα ροής =================
 // Φτιάχνεται από τον κώδικα όσο η καρτέλα είναι ανοιχτή· σε συντακτικό λάθος μένει το προηγούμενο, ξεθωριασμένο.
-let flowId = 0, flowWide = false, flowCode = '', flowTimer;
+let flowId = 0, flowTurn = 0, flowWide = false, flowCode = '', flowTimer;
 const flowWaiting = new Map();
-const askFlow = (code, dark) => new Promise(resolve => {
+const askFlow = (code, dark, group = $('flow-group').checked, mono = $('flow-mono').checked) => new Promise(resolve => {
   flowWaiting.set(++flowId, resolve);
-  post('flow', {id: flowId, code, dark, group: $('flow-group').checked, mono: $('flow-mono').checked});
+  post('flow', {id: flowId, code, dark, group, mono});
 });
 async function refreshFlow() {
   clearTimeout(flowTimer);
   if (tab !== 'flow') return;
-  const code = ed.code(), data = await askFlow(code, settings.theme === 'dark'), latest = flowId;
+  const code = ed.code(), turn = ++flowTurn, data = await askFlow(code, settings.theme === 'dark');
+  if (turn !== flowTurn) return;
   if (!data.error) flowCode = code;
-  if (latest === flowId) flow.show(data);
+  flow.show(data);
 }
 const paperFlow = () => askFlow(flowCode, false);          // η εικόνα βγαίνει πάντα με φωτεινά χρώματα
 $('flow-group').onchange = $('flow-mono').onchange = refreshFlow;
@@ -404,6 +410,15 @@ function splitter(id, variable, measure, min, max) {
 }
 splitter('split-col', '--side', e => $('work').getBoundingClientRect().right - e.clientX - 12, 240, () => innerWidth * .6);
 splitter('split-row', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
+
+printing.setup({
+  store,
+  askFlow: (code, mono) => askFlow(code, false, true, mono),
+  title() {
+    const name = files.suggestedName(ed.code(), false).slice(0, -4);
+    return name === 'πρόγραμμα' ? file.name?.replace(/\.\w+$/, '') ?? 'Πρόγραμμα' : name;
+  },
+});
 
 // ================= εκκίνηση =================
 ed.createEditor($('editor'), {

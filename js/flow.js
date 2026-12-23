@@ -10,7 +10,7 @@ let blocks = [], highlightColor = '', current = 0, line = null, svg = null, zoom
 
 export const onLine = f => { lineClicked = f; };
 
-function draw(block, title) {
+export function draw(block, title) {
   const s = document.createElementNS(NS, 'svg'), [x, y, w, h] = block.box;
   const node = (parent, tag, attrs, text) => {
     const e = document.createElementNS(NS, tag);

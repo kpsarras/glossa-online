@@ -32,18 +32,22 @@ function wordKind(word) {
   return BUILTINS.has(w) ? 'builtin' : null;
 }
 
+/** Τα κομμάτια μιας γραμμής που χρωματίζονται, με τη σειρά. */
+export function* tokens(line) {
+  for (const m of line.matchAll(TOKEN)) {
+    const [group, text] = Object.entries(m.groups).find(([, t]) => t !== undefined);
+    const kind = group === 'word' ? wordKind(text) : group;
+    if (kind) yield {at: m.index, length: text.length, kind};
+    else for (const l of text.matchAll(/[A-Za-z]+/g)) yield {at: m.index + l.index, length: l[0].length, kind: 'latin'};
+  }
+}
+
 function colour(v) {
   const b = new RangeSetBuilder();
   for (const {from, to} of v.visibleRanges) {
     for (let pos = from; pos <= to;) {
       const line = v.state.doc.lineAt(pos);
-      for (const m of line.text.matchAll(TOKEN)) {
-        const [kind, text] = Object.entries(m.groups).find(([, t]) => t !== undefined);
-        const at = line.from + m.index;
-        const k = kind === 'word' ? wordKind(text) : kind;
-        if (k) b.add(at, at + text.length, mark[k]);
-        else for (const l of text.matchAll(/[A-Za-z]+/g)) b.add(at + l.index, at + l.index + l[0].length, mark.latin);
-      }
+      for (const {at, length, kind} of tokens(line.text)) b.add(line.from + at, line.from + at + length, mark[kind]);
       pos = line.to + 1;
     }
   }
