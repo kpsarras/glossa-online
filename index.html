@@ -24,7 +24,8 @@
     <button class="tool" data-act="open" title="Άνοιγμα αρχείου .glo ή .alg (Ctrl+O)"><img src="icons/open.svg" alt=""><span>Άνοιγμα</span></button>
     <button class="tool" data-act="save" title="Αποθήκευση (Ctrl+S)"><img src="icons/save.svg" alt=""><span>Αποθήκευση</span></button>
     <button class="tool icon" data-act="print" title="Εκτύπωση ή PDF (Ctrl+P)" aria-label="Εκτύπωση ή PDF"><img src="icons/print.svg" alt=""></button>
-    <button class="tool" data-menu="menu-examples" title="Έτοιμα παραδείγματα"><img src="icons/manual.svg" alt=""><span>Παραδείγματα</span></button>
+    <button class="tool" data-menu="menu-examples" title="Έτοιμα παραδείγματα"><img src="icons/examples.svg" alt=""><span>Παραδείγματα</span></button>
+    <button class="tool" data-act="manual" title="Εγχειρίδιο της ΓΛΩΣΣΑΣ (F1): ανοίγει στη λέξη του κέρσορα"><img src="icons/manual.svg" alt=""><span>Εγχειρίδιο</span></button>
     <i class="sep"></i>
     <button class="tool" data-act="check" title="Έλεγχος χωρίς εκτέλεση (F7)"><img src="icons/check.svg" alt=""><span>Έλεγχος</span></button>
     <button class="run" data-act="run" title="Εκτέλεση ή συνέχεια (F5)"><img src="icons/play.svg" alt=""><span id="run-label">Εκτέλεση</span></button>
@@ -34,7 +35,7 @@
     <label class="speed" title="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐢</span><input id="speed" type="range" min="1" max="10" aria-label="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐇</span></label>
   </div>
   <div class="tools end">
-    <button class="tool icon" data-act="help" title="Βοήθεια και συντομεύσεις (F1)" aria-label="Βοήθεια">?</button>
+    <button class="tool icon" data-act="help" title="Βοήθεια και συντομεύσεις" aria-label="Βοήθεια">?</button>
     <button class="tool icon" data-act="settings" title="Ρυθμίσεις" aria-label="Ρυθμίσεις">⚙</button>
     <button class="tool icon" data-act="theme" title="Φωτεινό ή σκούρο θέμα (Ctrl+Shift+D)" aria-label="Εναλλαγή θέματος"><img id="theme-icon" src="icons/moon.svg" alt=""></button>
   </div>
@@ -128,6 +129,15 @@
       </div>
     </div>
   </section>
+
+  <section class="card" id="manual" aria-label="Εγχειρίδιο" hidden>
+    <div class="head">
+      <button class="mini" id="manual-back" hidden>‹ Περιεχόμενα</button><h2>Εγχειρίδιο</h2><i class="grow"></i>
+      <button class="mini" data-act="manual-close" title="Κλείσιμο" aria-label="Κλείσιμο εγχειριδίου">✕</button>
+    </div>
+    <input id="manual-search" type="search" placeholder="Αναζήτηση (π.χ. ΜΕ_ΒΗΜΑ, DIV, πίνακας)…" aria-label="Αναζήτηση στο εγχειρίδιο">
+    <div id="manual-view" tabindex="0"></div>
+  </section>
 </main>
 
 <footer>
@@ -184,6 +194,7 @@
     <h2>Glossa++ online</h2>
     <p>Γράψε πρόγραμμα σε ΓΛΩΣΣΑ ή αλγόριθμο σε ψευδογλώσσα και πάτα «Εκτέλεση». Ο κώδικας τρέχει στον υπολογιστή σου και κρατιέται σε αυτόν τον browser. Για να τον έχεις και αλλού, πάτα «Αποθήκευση».</p>
     <table>
+      <tr><td><kbd>F1</kbd><td>Εγχειρίδιο, στη σελίδα της λέξης κάτω από τον κέρσορα
       <tr><td><kbd>F5</kbd><td>Εκτέλεση, ή συνέχεια μετά από παύση
       <tr><td><kbd>F10</kbd><td>Επόμενο βήμα, ή παύση αν τρέχει
       <tr><td><kbd>Ctrl</kbd> <kbd>F10</kbd><td>Εκτέλεση μέχρι τον κέρσορα

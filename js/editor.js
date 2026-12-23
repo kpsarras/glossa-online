@@ -23,7 +23,7 @@ const TOKEN = /(?<str>'[^']*'?|"[^"]*"?)|(?<cmt>!.*)|(?<word>[\p{L}_][\p{L}\p{N}
 const mark = Object.fromEntries(['str', 'cmt', 'num', 'assign', 'op', 'keyword', 'type', 'wordop', 'const', 'builtin', 'latin']
   .map(k => [k, Decoration.mark({class: 'g-' + k})]));
 
-function wordKind(word) {
+function wordKind(word, algorithm) {
   const w = normalize(word);
   if (KEYWORDS.has(w) || (algorithm && ALG_KEYWORDS.has(w)) || (options.goto && GOTO_WORDS.has(w))) return 'keyword';
   if (TYPES.has(w)) return 'type';
@@ -33,13 +33,28 @@ function wordKind(word) {
 }
 
 /** Τα κομμάτια μιας γραμμής που χρωματίζονται, με τη σειρά. */
-export function* tokens(line) {
+export function* tokens(line, alg = algorithm) {
   for (const m of line.matchAll(TOKEN)) {
     const [group, text] = Object.entries(m.groups).find(([, t]) => t !== undefined);
-    const kind = group === 'word' ? wordKind(text) : group;
+    const kind = group === 'word' ? wordKind(text, alg) : group;
     if (kind) yield {at: m.index, length: text.length, kind};
     else for (const l of text.matchAll(/[A-Za-z]+/g)) yield {at: m.index + l.index, length: l[0].length, kind: 'latin'};
   }
+}
+
+/** Μια γραμμή κώδικα έξω από τον επεξεργαστή (εγχειρίδιο, εκτύπωση), με τα ίδια χρώματα. */
+export function coloured(line, alg) {
+  const out = document.createDocumentFragment();
+  let last = 0;
+  for (const {at, length, kind} of tokens(line, alg)) {
+    const s = document.createElement('span');
+    s.className = 'g-' + kind;
+    s.textContent = line.slice(at, at + length);
+    out.append(line.slice(last, at), s);
+    last = at + length;
+  }
+  out.append(line.slice(last));
+  return out;
 }
 
 function colour(v) {
@@ -111,6 +126,17 @@ export function breakpointLines() {
   return [...out];
 }
 export const cursorLine = () => view.state.doc.lineAt(view.state.selection.main.head).number;
+/** Η λέξη κάτω από τον κέρσορα, ή η επιλογή (για το εγχειρίδιο). */
+export function wordAtCursor() {
+  const {from, to, head} = view.state.selection.main, line = view.state.doc.lineAt(head), col = head - line.from;
+  if (from !== to) return view.state.sliceDoc(from, Math.min(to, from + 60)).trim();
+  if (line.text.slice(Math.max(col - 2, 0), col + 2).includes('<-')) return '<-';
+  let i = col, j = col;
+  while (i > 0 && isWordChar(line.text[i - 1])) i--;
+  while (j < line.text.length && isWordChar(line.text[j])) j++;
+  return line.text.slice(i, j);
+}
+export const hasFocus = () => view.hasFocus;
 export function toggleBreakpoint(line = cursorLine()) {
   view.dispatch({effects: toggleBp.of(lineAt(view.state, line).from)});
   handlers.breakpoints?.();

@@ -38,12 +38,7 @@ function codeBlock(coloured) {
   const box = el('div', 'p-code' + (coloured ? ' coloured' : ''));
   ed.code().split('\n').forEach((line, i) => {
     const row = el('div'), text = el('span');
-    let last = 0;
-    for (const {at, length, kind} of ed.tokens(line)) {
-      text.append(line.slice(last, at), el('span', 'g-' + kind, line.slice(at, at + length)));
-      last = at + length;
-    }
-    text.append(line.slice(last));
+    text.append(ed.coloured(line));
     row.append(el('i', '', i + 1), text);
     box.append(row);
   });

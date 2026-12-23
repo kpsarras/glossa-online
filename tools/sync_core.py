@@ -7,7 +7,8 @@
 
 - Όσα αρχεία δεν χρειάζονται PySide6 αντιγράφονται αυτούσια.
 - Από όσα έχουν και παράθυρα (arrayview, algolab, randinput, theme, flowchart) κρατάμε μόνο τις συναρτήσεις της λίστας PARTS.
-- Οι λέξεις-κλειδιά, η αυτόματη συμπλήρωση και η παλέτα εντολών γράφονται στο data/language.json.
+- Οι λέξεις-κλειδιά, η αυτόματη συμπλήρωση και η παλέτα εντολών γράφονται στο data/language.json
+  και το εγχειρίδιο στο data/manual.json (με τις μικρές αλλαγές της λίστας MANUAL_CHANGES).
 """
 import ast
 import json
@@ -40,6 +41,18 @@ PARTS = {
                           "LAYOUTS", "LAYOUT", "set_layout", "set_labels", "Ctx", "Frag", "Box", "Diamond", "Seq", "IfFrag",
                           "ChainFrag", "WhileFrag", "RepeatFrag", "Builder", "render"]),
 }
+
+
+# Το εγχειρίδιο των Windows αναφέρει και εργαλεία που η online έκδοση δεν έχει (ή τα ανοίγει αλλιώς).
+# Αν κάποια φράση δεν βρεθεί πια, το πρόγραμμα σταματά για να ξαναδούμε τη λίστα.
+MANUAL_CHANGES = [
+    (" Στο Glossa++: **Ctrl+Shift+F** τις διορθώνει αυτόματα.", " Στο Glossa++ μπαίνουν αυτόματα καθώς γράφεις."),
+    (" Ο αυτόματος έλεγχος ασκήσεων αγνοεί αυτά τα μηνύματα.", ""),
+    (" Στο **AlgoLab (Ctrl+L)** υπάρχουν έτοιμα, με οπτικοποίηση.", ""),
+    ("- **Ctrl+Shift+N**: νέος αλγόριθμος.", "- Νέος αλγόριθμος: κουμπί «Νέο» → «Νέος αλγόριθμος»."),
+    (", **F6** λειτουργία πρόβλεψης.", "."),
+    ("- Πίνακας τιμών (δεξιά) και **F9** για πίνακες.", "- Καρτέλα «Πίνακας τιμών» (δεξιά) και **F9** για πίνακες."),
+]
 
 
 def source_of(text: str, node) -> str:
@@ -100,9 +113,22 @@ def language(src: Path) -> dict:
         "indentEnds": list(k.INDENT_IF_ENDS),
         "completions": {"glossa": cands(False), "alg": cands(True)},
         "palette": [{"group": g, "inline": g in pal["INLINE_GROUPS"],
-                     "items": [{"label": i[0], "template": i[1], "help": i[2], "mode": i[4]} for i in items]}
+                     "items": [{"label": i[0], "template": i[1], "help": i[2], "word": i[3], "mode": i[4]} for i in items]}
                     for g, items in pal["GROUPS"]],
     }
+
+
+def manual(src: Path):
+    """(σελίδες του εγχειριδίου, λέξη -> σελίδα)"""
+    scope = {}
+    exec(extract((src / "app/manual.py").read_text("utf-8"), ["PAGES", "KEYWORD_PAGE"]), scope)
+    pages = [{"id": i, "section": s, "title": t, "text": text.strip("\n")} for i, s, t, text in scope["PAGES"]]
+    for old, new in MANUAL_CHANGES:
+        found = [p for p in pages if old in p["text"]]
+        if len(found) != 1:
+            raise SystemExit(f"Στο εγχειρίδιο άλλαξε η φράση «{old.strip()}»· δες το MANUAL_CHANGES.")
+        found[0]["text"] = found[0]["text"].replace(old, new)
+    return pages, scope["KEYWORD_PAGE"]
 
 
 def title_of(code: str) -> str:
@@ -127,6 +153,7 @@ def main():
         p.write_text(text, "utf-8", newline="\n")
 
     lang = language(src)
+    pages, lang["manualWords"] = manual(src)
     ex_dir = HERE / "examples"
     ex_dir.mkdir(exist_ok=True)
     lang["examples"] = []
@@ -143,6 +170,7 @@ def main():
         lang["examples"].append({"file": f.name, "title": title_of(code), "algorithm": f.suffix.lower() == ".alg"})
     (HERE / "data").mkdir(exist_ok=True)
     (HERE / "data" / "language.json").write_text(json.dumps(lang, ensure_ascii=False, indent=1), "utf-8", newline="\n")
+    (HERE / "data" / "manual.json").write_text(json.dumps(pages, ensure_ascii=False, indent=1), "utf-8", newline="\n")
     listing = ["bridge.py", "qtlite.py", *sorted(files)]
     (OUT / "files.json").write_text(json.dumps(listing, indent=1), "utf-8", newline="\n")
     print(f"Έτοιμο: Glossa++ {lang['version']}, {len(files)} αρχεία, {len(lang['examples'])} παραδείγματα.")

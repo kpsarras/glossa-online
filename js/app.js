@@ -5,6 +5,7 @@ import * as files from './files.js';
 import * as ui from './panels.js';
 import * as flow from './flow.js';
 import * as printing from './print.js';
+import * as manual from './manual.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -246,11 +247,17 @@ const actions = {
   },
   palette() { settings.palette = !settings.palette; applySettings(); },
   theme() { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; applySettings(); },
-  arrays() { showTab(tab === 'arrays' ? tabBefore : 'arrays'); },
+  async manual() {
+    if (manual.isOpen() && !ed.hasFocus()) return actions['manual-close']();
+    await openManual(ed.hasFocus() ? ed.wordAtCursor() : '');
+  },
+  'manual-close'() { manual.close(); ed.focusEditor(); },
+  arrays() { toggleTab('arrays'); },
   flow() {
-    showTab(tab === 'flow' ? tabBefore : 'flow');
+    toggleTab('flow');
     if (tab === 'flow' && matchMedia('(max-width:820px)').matches) $('side').scrollIntoView({block: 'end'});      // στο κινητό είναι πιο κάτω
   },
+  help: () => $('help').showModal(),
   'flow-wide'() { flowWide = !flowWide; showTab('flow'); },
   'flow-in': () => flow.zoomBy(1.2),
   'flow-out': () => flow.zoomBy(1 / 1.2),
@@ -261,7 +268,6 @@ const actions = {
   'flow-svg': () => flow.saveImage(paperFlow, 'svg'),
   breakpoint: () => ed.toggleBreakpoint(),
   convert() { if (state === 'idle') ed.convertCode(); },
-  help: () => $('help').showModal(),
   settings: openSettings,
 };
 async function act(name) {
@@ -272,7 +278,7 @@ async function act(name) {
 }
 
 const KEYS = {
-  F1: 'help', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
+  F1: 'manual', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
   'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
 };
 addEventListener('keydown', e => {
@@ -303,6 +309,28 @@ document.addEventListener('click', e => {
 $('ask').onsubmit = e => { e.preventDefault(); answer(); };
 
 // ================= καρτέλες, παλέτα, παραδείγματα =================
+function toggleTab(name) {
+  const hidden = manual.isOpen();                       // κάτω από το εγχειρίδιο: πρώτα να φανεί
+  manual.close();
+  showTab(tab === name && !hidden ? tabBefore : name);
+}
+async function openManual(word) {
+  await manual.open(word);
+  if (matchMedia('(max-width:820px)').matches) $('manual').scrollIntoView();
+}
+manual.setup({
+  open(code) {
+    if (state !== 'idle') return toast('Πρώτα διάκοψε την εκτέλεση (Esc).');
+    load(code);
+    if (matchMedia('(max-width:820px)').matches) $('editor-card').scrollIntoView({block: 'center'});
+  },
+  insert(template) {
+    if (state !== 'idle') return toast('Πρώτα διάκοψε την εκτέλεση (Esc).');
+    ed.insertTemplate(template, true);
+    toast('Μπήκε στον κώδικα, στη θέση του κέρσορα.');
+  },
+});
+
 const TABS = ['vars', 'trace', 'arrays', 'flow'];
 function showTab(name) {
   if (name !== tab) tabBefore = tab;
@@ -358,7 +386,16 @@ function renderPalette() {
       const b = el('button', '', paletteMode ? algSpell(i.label) : i.label);
       b.title = i.help;
       b.onclick = () => ed.insertTemplate(i.template, !g.inline && !i.template.startsWith('<-'));
-      d.append(b);
+      const row = el('div', 'p-item');
+      row.append(b);
+      if (manual.pageOf(i.word)) {
+        const ask = el('button', 'p-ask', '?');
+        ask.title = 'Τι κάνει; (εγχειρίδιο)';
+        ask.setAttribute('aria-label', `Τι κάνει: ${i.label}`);
+        ask.onclick = () => openManual(i.word).catch(e => toast('Δεν έγινε: ' + e.message));
+        row.append(ask);
+      }
+      d.append(row);
     }
     list.append(d);
   }

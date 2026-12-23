@@ -1,5 +1,6 @@
 """Έλεγχοι της γέφυρας χωρίς browser: python -m unittest discover tests"""
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -36,6 +37,27 @@ class Bridge(unittest.TestCase):
             with self.subTest(f.name):
                 state, out, _ = run(f.read_text("utf-8"), values.get(f.name, []))
                 self.assertEqual(state, "done", out)
+
+    def test_manual(self):
+        pages = json.loads((ROOT / "data/manual.json").read_text("utf-8"))
+        words = json.loads((ROOT / "data/language.json").read_text("utf-8"))["manualWords"]
+        self.assertLessEqual(set(words.values()), {p["id"] for p in pages})
+        text = "\n".join(p["text"] for p in pages)
+        for missing in ("Ctrl+L", "F6", "Ctrl+Shift+F", "Ctrl+Shift+N", "AlgoLab"):        # δεν υπάρχουν online
+            self.assertNotIn(missing, text)
+        s, programs = Session(), 0
+        s.configure('{"goto": true}')
+        for page in pages:
+            for code in re.findall(r"```\n(.*?)\n```", page["text"], re.S):
+                if code.split()[0].upper() in ("ΠΡΟΓΡΑΜΜΑ", "ΑΛΓΌΡΙΘΜΟΣ"):
+                    programs += 1
+                    with self.subTest(page["id"], code=code[:30]):
+                        r = json.loads(s.check(code))
+                        self.assertTrue(r["ok"], r["out"])
+                        state, out, _ = run(code, [1, 2, 3, 4, 5, 0])
+                        self.assertEqual(state, "done", out)
+        s.configure("{}")
+        self.assertGreater(programs, 8)
 
     def test_flowchart(self):
         code = NAME.format("α", "  ΑΝ α > 1 ΤΟΤΕ\n    α <- 1\n    α <- 2\n  ΤΕΛΟΣ_ΑΝ\n  ΚΑΛΕΣΕ Δ")
