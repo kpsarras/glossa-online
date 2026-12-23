@@ -3,6 +3,7 @@ import * as ed from './editor.js';
 import {el} from './panels.js';
 import {inline, allPages} from './manual.js';
 import {system, question} from './mentor-prompt.js';
+import {owl, typed} from './owl.js';
 import {ask, customUrl, ProviderError, PROVIDERS} from './providers.js';
 
 const $ = id => document.getElementById(id);
@@ -156,14 +157,19 @@ function bubble(m) {
   } else {
     m.body = el('div', 'ai-text');
     m.tools = el('div', 'ai-tools');
-    row.append(el('p', 'sub', 'Μέντωρ-ΑΙ'), m.body, m.tools);
+    m.caption = el('p', 'sub');
+    const head = el('div', 'ai-head'), face = el('span', 'owl');
+    m.owl = owl(face, 'think');
+    head.append(face, m.caption);
+    row.append(head, m.body, m.tools);
   }
   m.row = row;
   box.append(row);
 }
 function paint(m) {
   m.row.classList.toggle('bad', !!m.error);
-  m.row.firstElementChild.textContent = `Μέντωρ-ΑΙ · ${LABELS[m.mode]} · ${m.model}`;
+  m.owl.mode(m.error ? 'sad' : m.done ? 'hop' : m.text ? 'write' : 'think');
+  m.caption.textContent = `Μέντωρ-ΑΙ · ${LABELS[m.mode]} · ${m.model}`;
   if (m.error) {
     m.body.replaceChildren(el('p', '', '⚠ ' + m.error), ...(m.detail ? [el('p', 'sub', 'Αιτία: ' + m.detail)] : []));
     m.tools.replaceChildren(button('↻ Δοκίμασε ξανά', '', () => send(m)), ...(m.badKey ? [button('🗝 Κλειδί', '', () => openKey())] : []));
@@ -246,7 +252,7 @@ async function send(m) {
   }
   cancelAnimationFrame(frame);
   if (running === stop) running = null;
-  if (m.row.isConnected) paint(m);
+  if (m.row.isConnected) { paint(m); if (m.row.offsetHeight < box.parentElement.clientHeight) m.row.scrollIntoView({block: 'nearest'}); }
   state();
 }
 function reset() {
@@ -260,7 +266,8 @@ function reset() {
 
 // ================= χειρισμός =================
 function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight + 2, 150) + 'px'; }
-input.oninput = grow;
+input.oninput = () => { grow(); typed(); };
+for (const e of document.querySelectorAll('#panel-mentor [data-owl]')) owl(e, e.dataset.owl);
 input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); start('ask', input.value.trim()); } };
 $('mentor-send').onclick = () => { if (running) running.abort(); else start('ask', input.value.trim()); };
 for (const b of document.querySelectorAll('[data-mentor]')) b.onclick = () => start(b.dataset.mentor, b.dataset.ask ?? input.value.trim());
