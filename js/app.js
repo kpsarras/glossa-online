@@ -9,6 +9,7 @@ import * as printing from './print.js';
 import * as manual from './manual.js';
 import * as lab from './lab.js';
 import * as share from './share.js';
+import * as mentor from './mentor.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -85,7 +86,7 @@ const on = {
     if (error && (first || state !== 'idle')) ed.goTo(error.line);
   },
   started({arrays}) {
-    if (settings.autoArrays && arrays && tab !== 'arrays' && tab !== 'flow') showTab('arrays');
+    if (settings.autoArrays && arrays && !['arrays', 'flow', 'mentor'].includes(tab)) showTab('arrays');
     else if (!arrays && tab === 'arrays') showTab('vars');
   },
   state({paused, line}) {
@@ -359,6 +360,14 @@ const actions = {
     sketchWindow = window.open('sketch.html', 'glossa-online-sketch', `popup,width=${Math.min(1100, screen.availWidth - 40)},height=${Math.min(760, screen.availHeight - 60)}`);
     if (!sketchWindow) toast('Ο browser εμπόδισε το παράθυρο του Προχείρου. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
   },
+  mentor() {
+    toggleTab('mentor');
+    if (tab !== 'mentor') return;
+    if (matchMedia('(max-width:820px)').matches) $('side').scrollIntoView({block: 'end'});
+    mentor.focus();
+  },
+  'mentor-key': mentor.key,
+  'mentor-new': mentor.clear,
   'lab-library': () => lab.openLibrary(),
   'lab-data': () => lab.newData(),
   'lab-compare': () => lab.openCompare(),
@@ -376,7 +385,7 @@ async function act(name) {
 
 const KEYS = {
   F1: 'manual', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', F12: 'sketch', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
-  'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+L': 'lab-library', 'Ctrl+Shift+L': 'lab-data', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
+  'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+Shift+H': 'mentor', 'Ctrl+L': 'lab-library', 'Ctrl+Shift+L': 'lab-data', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
 };
 addEventListener('keydown', e => {
   const key = e.key.startsWith('F') && e.key.length > 1 ? e.key : e.code.replace(/^Key/, '');       // Ctrl+S και με ελληνικό πληκτρολόγιο
@@ -430,7 +439,7 @@ manual.setup({
   },
 });
 
-const TABS = ['vars', 'trace', 'arrays', 'flow'];
+const TABS = ['vars', 'trace', 'arrays', 'flow', 'mentor'];
 function showTab(name) {
   if (name !== tab) tabBefore = tab;
   tab = name;
@@ -574,6 +583,8 @@ function splitter(id, part, variable, measure, min, max) {
 }
 splitter('split-col', 'side', '--side', e => $('work').getBoundingClientRect().right - e.clientX - 12, 240, () => innerWidth * .6);
 splitter('split-row', 'console', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
+
+mentor.setup({store, console: ui.consoleText, toast});
 
 lab.setup({
   store,

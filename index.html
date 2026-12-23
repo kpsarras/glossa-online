@@ -35,6 +35,7 @@
     <button class="tool icon" data-act="flow" title="Διάγραμμα ροής (F8)" aria-label="Διάγραμμα ροής"><img src="icons/flowchart.svg" alt=""></button>
     <button class="tool icon" data-menu="menu-lab" title="AlgoLab: έτοιμοι αλγόριθμοι και σύγκριση (Ctrl+L)" aria-label="AlgoLab"><img src="icons/algolab.svg" alt=""></button>
     <button class="tool icon" data-act="sketch" title="Πρόχειρο (F12): σημειώσεις με γραφίδα ή ποντίκι" aria-label="Πρόχειρο"><img src="icons/sketch.svg" alt=""></button>
+    <button class="tool icon" data-act="mentor" title="Μέντωρ-ΑΙ, βοηθός τεχνητής νοημοσύνης (Ctrl+Shift+H)" aria-label="Μέντωρ-ΑΙ"><img src="icons/mentor.svg" alt=""></button>
     <label class="speed" title="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐢</span><input id="speed" type="range" min="1" max="10" aria-label="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐇</span></label>
   </div>
   <div class="tools end">
@@ -112,6 +113,7 @@
       <button role="tab" id="tab-trace" aria-controls="panel-trace" data-tab="trace">Πίνακας τιμών</button>
       <button role="tab" id="tab-arrays" aria-controls="panel-arrays" data-tab="arrays" title="F9">Πίνακες</button>
       <button role="tab" id="tab-flow" aria-controls="panel-flow" data-tab="flow" title="Διάγραμμα ροής (F8)">Διάγραμμα</button>
+      <button role="tab" id="tab-mentor" aria-controls="panel-mentor" data-tab="mentor" title="Βοηθός τεχνητής νοημοσύνης (Ctrl+Shift+H)">Μέντωρ-ΑΙ</button>
     </div>
     <div class="panel" id="panel-vars" role="tabpanel" aria-labelledby="tab-vars"></div>
     <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
@@ -148,6 +150,36 @@
         <label class="check" title="Χωρίς χρώματα, για εκτύπωση ή φύλλο εργασίας"><input type="checkbox" id="flow-mono"> Ασπρόμαυρο</label>
       </div>
     </div>
+    <div class="panel" id="panel-mentor" role="tabpanel" aria-labelledby="tab-mentor" hidden>
+      <div class="bar"><img src="icons/mentor.svg" alt="" width="28" height="28"><span class="sub" id="mentor-model"></span><i class="grow"></i>
+        <button class="mini" data-act="mentor-new" title="Καθαρίζει τη συζήτηση και ξεκινά από την αρχή">Νέα συζήτηση</button>
+        <button class="mini" data-act="mentor-key" title="Κλειδί και μοντέλο">🗝 Κλειδί</button></div>
+      <div class="scroll" id="mentor-scroll">
+        <div class="ai-hello" id="mentor-setup" hidden>
+          <img src="icons/mentor.svg" alt="" width="64" height="64">
+          <h3>Γεια! Είμαι ο Μέντωρ-ΑΙ.</h3>
+          <p>Βοηθώ με τον κώδικά σου και με το μάθημα. Για να δουλέψω, χρειάζομαι ένα δικό σου κλειδί API για το Gemini της Google.</p>
+          <button class="primary" data-act="mentor-key">Βάλε το κλειδί σου</button>
+        </div>
+        <div class="ai-hello" id="mentor-hello" hidden>
+          <img src="icons/mentor.svg" alt="" width="64" height="64">
+          <h3>Γεια! Είμαι ο Μέντωρ-ΑΙ.</h3>
+          <p>Πάτα ένα από τα κουμπιά κάτω και στέλνω αμέσως τον κώδικά σου. Ή γράψε ό,τι θέλεις για το μάθημα.</p>
+          <button class="mini" data-mentor="ask" data-ask="Τι είναι η τιμή φρουρός και πότε τη χρησιμοποιώ;">Τι είναι η τιμή φρουρός;</button>
+          <button class="mini" data-mentor="ask" data-ask="Πότε προτιμώ ΓΙΑ και πότε ΟΣΟ;">Πότε ΓΙΑ και πότε ΟΣΟ;</button>
+        </div>
+        <div id="mentor-chat" role="log" aria-label="Συζήτηση με τον Μέντωρ-ΑΙ"></div>
+      </div>
+      <div class="ai-bottom">
+        <div class="ai-quick">
+          <button data-mentor="error" title="Στέλνει τον κώδικα και τα μηνύματα λάθους"><b>🐞 Τι φταίει;</b><span class="sub">το λάθος μου</span></button>
+          <button data-mentor="hint" title="Στέλνει τον κώδικα"><b>💡 Υπόδειξη</b><span class="sub">χωρίς τη λύση</span></button>
+          <button data-mentor="explain" title="Στέλνει τον κώδικα"><b>🔍 Εξήγησε</b><span class="sub">τι κάνει ο κώδικας</span></button>
+        </div>
+        <div class="ai-write"><textarea id="mentor-text" rows="1" maxlength="2000" placeholder="…ή γράψε τη δική σου ερώτηση" aria-label="Ερώτηση"></textarea><button class="primary" id="mentor-send"></button></div>
+        <div class="ai-foot"><label class="check" title="Μαζί με την ερώτησή σου στέλνεται και ο κώδικας του επεξεργαστή"><input type="checkbox" id="mentor-code" checked> Μαζί και ο κώδικας</label><span class="sub">Μπορεί να κάνει λάθη. Μη γράφεις προσωπικά στοιχεία.</span></div>
+      </div>
+    </div>
   </section>
 
   <section class="card" id="manual" aria-label="Εγχειρίδιο" hidden>
@@ -180,6 +212,21 @@
     <label class="check"><input type="checkbox" name="foldLatin"> Λατινικό A = ελληνικό Α στα ονόματα</label>
     <label class="check"><input type="checkbox" name="goto"> GOTO (μόνο για επίδειξη)</label>
     <div class="actions"><button type="button" class="mini" data-act="convert">Κεφαλαία σε όλο τον κώδικα</button><i class="grow"></i><button class="primary">Κλείσιμο</button></div>
+  </form>
+</dialog>
+
+<dialog id="mentor-key">
+  <form method="dialog" autocomplete="off">
+    <h2>Κλειδί για τον Μέντωρ-ΑΙ</h2>
+    <p>Οι ερωτήσεις πηγαίνουν στο <b>Gemini της Google</b> και η χρήση χρεώνεται στον δικό σου λογαριασμό. Το κλειδί το φτιάχνεις στο <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</p>
+    <label class="ai-field">Κλειδί API <span class="share-row"><input type="password" name="key" spellcheck="false" autocomplete="off" placeholder="επικόλλησε εδώ το κλειδί σου"><button type="button" class="mini" id="mentor-show" title="Εμφάνιση ή απόκρυψη" aria-label="Εμφάνιση ή απόκρυψη του κλειδιού">👁</button></span></label>
+    <label class="ai-field">Μοντέλο (προαιρετικό) <input name="model" spellcheck="false" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" name="remember"> Να θυμάται το κλειδί αυτός ο browser</label>
+    <p class="sub">Χωρίς αυτό, το κλειδί σβήνεται όταν κλείσεις την καρτέλα. Μην το επιλέγεις σε υπολογιστή που χρησιμοποιούν κι άλλοι, π.χ. στο εργαστήριο.</p>
+    <label class="check"><input type="checkbox" name="adult"> Είμαι 18 ετών και άνω</label>
+    <p class="sub">Το ζητούν οι <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">όροι της Google</a> για το Gemini API. Μαζί με κάθε ερώτηση στέλνονται στην Google ο κώδικας και τα μηνύματα λάθους. Το κλειδί δεν πηγαίνει πουθενά αλλού.</p>
+    <p class="note error" id="mentor-key-error" role="alert"></p>
+    <div class="actions"><button type="button" class="mini" id="mentor-remove">Αφαίρεση κλειδιού</button><i class="grow"></i><button type="button" class="mini" id="mentor-cancel">Άκυρο</button><button class="primary" value="save">Αποθήκευση</button></div>
   </form>
 </dialog>
 
@@ -273,6 +320,7 @@
       <tr><td><kbd>F9</kbd><td>Καρτέλα «Πίνακες» και πίσω
       <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd><td>AlgoLab: έτοιμοι αλγόριθμοι· με <kbd>Shift</kbd> νέα δεδομένα
       <tr><td><kbd>F12</kbd><td>Πρόχειρο: σημειώσεις με γραφίδα ή ποντίκι, σε δικό του παράθυρο
+      <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd><td>Μέντωρ-ΑΙ: βοηθός τεχνητής νοημοσύνης, με δικό σου κλειδί
       <tr><td>Κλικ στον αριθμό γραμμής<td>Σημείο διακοπής (και <kbd>Ctrl</kbd> <kbd>B</kbd>)
       <tr><td>Βελάκι ανάμεσα στα τμήματα<td>Κρύβει ή επαναφέρει τη δεξιά στήλη και την Οθόνη
       <tr><td><kbd>Ctrl</kbd> <kbd>Space</kbd><td>Λίστα συμπλήρωσης

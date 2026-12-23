@@ -19,6 +19,7 @@ async function load() {
     pages = await r.json();
   }
 }
+export const allPages = async () => { await load(); return pages; };
 /** Στη σελίδα της λέξης, αλλιώς εκεί που είχε μείνει ο αναγνώστης. */
 export async function open(word = '') {
   await load();
@@ -79,7 +80,7 @@ function show(id, highlight = '', wholeWord = false) {
   if (highlight) mark(article, normalize(highlight), wholeWord);
 }
 
-function inline(parent, text) {
+export function inline(parent, text) {
   text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).forEach((t, i) => {
     if (i % 2) parent.append(t[0] === '`' ? el('code', '', t.slice(1, -1)) : el('b', '', t.slice(2, -2)));
     else if (t) parent.append(t);
