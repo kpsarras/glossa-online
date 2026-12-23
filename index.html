@@ -66,7 +66,10 @@
       </div>
       <div id="editor"></div>
     </section>
-    <div class="split row" id="split-row" role="separator" aria-orientation="horizontal" aria-label="Ύψος Οθόνης" tabindex="0"></div>
+    <div class="split row">
+      <div class="grip" id="split-row" role="separator" aria-orientation="horizontal" aria-label="Ύψος Οθόνης" tabindex="0"></div>
+      <button class="arrow" id="hide-console" data-act="hide-console" aria-controls="console-card"></button>
+    </div>
     <section class="card" id="console-card" aria-label="Οθόνη">
       <div class="head">
         <h2>Οθόνη</h2><span class="sub">έξοδος</span><i class="grow"></i>
@@ -85,7 +88,10 @@
     </section>
   </div>
 
-  <div class="split col" id="split-col" role="separator" aria-orientation="vertical" aria-label="Πλάτος δεξιάς στήλης" tabindex="0"></div>
+  <div class="split col">
+    <div class="grip" id="split-col" role="separator" aria-orientation="vertical" aria-label="Πλάτος δεξιάς στήλης" tabindex="0"></div>
+    <button class="arrow" id="hide-side" data-act="hide-side" aria-controls="side"></button>
+  </div>
 
   <section class="card" id="side" aria-label="Παρακολούθηση εκτέλεσης">
     <div class="tabs" role="tablist">
@@ -203,6 +209,7 @@
       <tr><td><kbd>F8</kbd><td>Διάγραμμα ροής και πίσω· κλικ σε σχήμα δείχνει τη γραμμή του
       <tr><td><kbd>F9</kbd><td>Καρτέλα «Πίνακες» και πίσω
       <tr><td>Κλικ στον αριθμό γραμμής<td>Σημείο διακοπής (και <kbd>Ctrl</kbd> <kbd>B</kbd>)
+      <tr><td>Βελάκι ανάμεσα στα τμήματα<td>Κρύβει ή επαναφέρει τη δεξιά στήλη και την Οθόνη
       <tr><td><kbd>Ctrl</kbd> <kbd>Space</kbd><td>Λίστα συμπλήρωσης
       <tr><td><kbd>Shift</kbd> <kbd>Enter</kbd><td>Συνέχεια της ίδιας εντολής με «&amp;»
       <tr><td><kbd>Ctrl</kbd> <kbd>F</kbd><td>Εύρεση και αντικατάσταση

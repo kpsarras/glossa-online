@@ -91,6 +91,7 @@ const on = {
   view: data => ui.update(data),
   ask({ask}) {
     asking = ask;
+    if (hidden.console) setHidden('console', false);           // εκεί γράφεται η τιμή
     setState('input');
     ed.showExecLine(ask.line);
     flow.highlight(ask.line);
@@ -248,10 +249,12 @@ const actions = {
   palette() { settings.palette = !settings.palette; applySettings(); },
   theme() { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; applySettings(); },
   async manual() {
-    if (manual.isOpen() && !ed.hasFocus()) return actions['manual-close']();
+    if (manual.isOpen() && !hidden.side && !ed.hasFocus()) return actions['manual-close']();
     await openManual(ed.hasFocus() ? ed.wordAtCursor() : '');
   },
   'manual-close'() { manual.close(); ed.focusEditor(); },
+  'hide-side': () => setHidden('side', !hidden.side),
+  'hide-console': () => setHidden('console', !hidden.console),
   arrays() { toggleTab('arrays'); },
   flow() {
     toggleTab('flow');
@@ -310,12 +313,14 @@ $('ask').onsubmit = e => { e.preventDefault(); answer(); };
 
 // ================= καρτέλες, παλέτα, παραδείγματα =================
 function toggleTab(name) {
-  const hidden = manual.isOpen();                       // κάτω από το εγχειρίδιο: πρώτα να φανεί
+  const covered = manual.isOpen() || hidden.side;       // δεν φαίνεται τώρα: πρώτα να φανεί
+  setHidden('side', false);
   manual.close();
-  showTab(tab === name && !hidden ? tabBefore : name);
+  showTab(tab === name && !covered ? tabBefore : name);
 }
 async function openManual(word) {
   await manual.open(word);
+  setHidden('side', false);
   if (matchMedia('(max-width:820px)').matches) $('manual').scrollIntoView();
 }
 manual.setup({
@@ -431,9 +436,26 @@ $('speed').oninput = () => {
 };
 
 // ================= διαχωριστικά =================
-function splitter(id, variable, measure, min, max) {
+const hidden = {side: false, console: false, ...store.get('hidden')};
+function setHidden(part, hide) {
+  hidden[part] = hide;
+  $('work').classList.toggle('no-side', hidden.side);
+  $('left').classList.toggle('no-console', hidden.console);
+  for (const [p, what] of [['side', 'δεξιάς στήλης'], ['console', 'Οθόνης']]) {
+    const b = $('hide-' + p);
+    b.setAttribute('aria-expanded', !hidden[p]);
+    b.title = (hidden[p] ? 'Εμφάνιση ' : 'Απόκρυψη ') + what;
+    b.setAttribute('aria-label', b.title);
+  }
+  store.set('hidden', hidden);
+}
+/** part: το τμήμα που αλλάζει μέγεθος και κρύβεται, με σύρσιμο ως την άκρη ή διπλό κλικ. */
+function splitter(id, part, variable, measure, min, max) {
   const s = $(id), work = $('work');
   const apply = px => {
+    const hide = px < min * .6;
+    if (hide !== hidden[part]) setHidden(part, hide);
+    if (hide) return;
     const v = Math.round(Math.min(Math.max(px, min), max()));
     work.style.setProperty(variable, v + 'px');
     store.set(variable, v);
@@ -442,13 +464,15 @@ function splitter(id, variable, measure, min, max) {
   s.onpointermove = e => { if (s.hasPointerCapture(e.pointerId)) apply(measure(e)); };
   s.onkeydown = e => {
     const d = {ArrowUp: 20, ArrowLeft: 20, ArrowDown: -20, ArrowRight: -20}[e.key];
-    if (d) { e.preventDefault(); apply(s.nextElementSibling.getBoundingClientRect()[id === 'split-col' ? 'width' : 'height'] + d); }
+    if (d) { e.preventDefault(); apply((hidden[part] ? 0 : part === 'side' ? $(manual.isOpen() ? 'manual' : 'side').offsetWidth : $('console-card').offsetHeight) + (hidden[part] && d > 0 ? min : d)); }
   };
-  const old = store.get(variable);
+  s.ondblclick = () => setHidden(part, !hidden[part]);
+  const old = store.get(variable), before = hidden[part];
   if (old) apply(old);
+  setHidden(part, before);
 }
-splitter('split-col', '--side', e => $('work').getBoundingClientRect().right - e.clientX - 12, 240, () => innerWidth * .6);
-splitter('split-row', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
+splitter('split-col', 'side', '--side', e => $('work').getBoundingClientRect().right - e.clientX - 12, 240, () => innerWidth * .6);
+splitter('split-row', 'console', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
 
 printing.setup({
   store,

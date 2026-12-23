@@ -8,7 +8,7 @@ export function el(tag, cls, text) {
 }
 
 // ================= Οθόνη =================
-const MAX_LINES = 10_000, CARET = '▌';
+const MAX_LINES = 3000, CARET = '▌';
 const box = $('console');
 let count = 0, queue = [], waitLine = null, scheduled = false;
 
@@ -32,7 +32,11 @@ export function flush() {
 export function write(lines, after) {
   queue.push(...lines);
   if (!scheduled) { scheduled = true; setTimeout(flush, 16); }
-  if (after) setTimeout(after, 20);
+  if (!after) return;
+  // ο διερμηνευτής συνεχίζει αφού ζωγραφιστούν οι γραμμές, αλλιώς σε ατέρμονο βρόχο η σελίδα δεν προλαβαίνει τη «Διακοπή»
+  let done = false;
+  const go = () => { if (!done) { done = true; after(); } };
+  setTimeout(() => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 500); }, 20);       // 500: καρτέλα στο παρασκήνιο
 }
 export function clearConsole() { queue = []; count = 0; waitLine = null; box.replaceChildren(); }
 export const consoleText = () => [...box.children].map(d => d.textContent).join('\n');

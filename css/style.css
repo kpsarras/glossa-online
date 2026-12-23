@@ -6,7 +6,7 @@
   --info:#1565C0; --error:#C62828; --ok:#2E7D32; --in:#8E24AA; --warn:#8A5200; --code:#6A6A6A;
   --kw:#3730A3; --ty:#9333EA; --const:#C2410C; --fn:#0E7490; --str:#15803D; --cmt:#6F7685; --assign:#DB2777; --op:#555;
   --a-line:#90A4AE; --a-read:#FFF59D; --a-read-l:#F9A825; --a-write:#BBDEFB; --a-write-l:#1565C0; --a-changed:#FFCC80; --a-changed-l:#EF6C00;
-  --a-sorted:#C8E6C9; --a-sorted-l:#2E7D32; --a-bar:#CFD8DC; --flow-bg:#FFF; --pointer:#6A1B9A;
+  --a-sorted:#C8E6C9; --a-sorted-l:#2E7D32; --a-bar:#CFD8DC; --flow-bg:#FFF; --handle:#CBD5E1; --handle-text:#334155; --pointer:#6A1B9A;
   --mono:"Cascadia Mono",Consolas,"DejaVu Sans Mono",ui-monospace,monospace; --code-size:15px; color-scheme:light;
 }
 :root[data-theme=dark] {
@@ -16,7 +16,7 @@
   --info:#6CB6FF; --error:#FF7B72; --ok:#7EE787; --in:#D2A8FF; --warn:#E3B341; --code:#8B949E;
   --kw:#8B93FF; --ty:#D8A6FF; --const:#FDBA74; --fn:#56D4DD; --str:#86EFAC; --cmt:#828A9A; --assign:#F472B6; --op:#B0B0B0;
   --a-line:#6B7280; --a-read:#4A4220; --a-read-l:#F9C74F; --a-write:#1E3A5C; --a-write-l:#64B5F6; --a-changed:#5A3A14; --a-changed-l:#FFA94D;
-  --a-sorted:#1E3D2A; --a-sorted-l:#66BB6A; --a-bar:#3A3F47; --flow-bg:#1E1F22; --pointer:#CE93D8; color-scheme:dark;
+  --a-sorted:#1E3D2A; --a-sorted-l:#66BB6A; --a-bar:#3A3F47; --flow-bg:#1E1F22; --handle:#4B5563; --handle-text:#FFF; --pointer:#CE93D8; color-scheme:dark;
 }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
@@ -61,9 +61,18 @@ h2, h3, p { margin:0; }
 .primary:hover:not(:disabled) { background:var(--accent); filter:brightness(1.1); }
 .check { display:flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; font-size:13px; }
 .check input { accent-color:var(--accent); }
-.split { touch-action:none; border-radius:4px; }
-.split.col { cursor:col-resize; } .split.row { cursor:row-resize; }
-.split:hover, .split:focus-visible { background:var(--border); }
+.split { position:relative; display:grid; place-items:center; }
+.grip { position:absolute; inset:0; touch-action:none; border-radius:4px; }
+.col .grip { cursor:col-resize; } .row .grip { cursor:row-resize; }
+.grip:hover, .grip:focus-visible { background:var(--border); }
+/* το βελάκι που κρύβει ή επαναφέρει ένα τμήμα, όπως στα Windows */
+.arrow { position:relative; z-index:2; display:grid; place-items:center; padding:0; border-radius:4px; background:var(--handle); color:var(--handle-text); }
+.arrow:hover:not(:disabled) { background:#3B82F6; color:#fff; }
+.col .arrow { width:10px; height:48px; } .row .arrow { width:48px; height:10px; }
+.arrow::before { content:""; border:4px solid transparent; }
+.col .arrow::before { border-left:6px solid; border-right:0; } .col .arrow[aria-expanded=false]::before { border:4px solid transparent; border-right:6px solid; border-left:0; }
+.row .arrow::before { border-top:6px solid; border-bottom:0; } .row .arrow[aria-expanded=false]::before { border:4px solid transparent; border-bottom:6px solid; border-top:0; }
+#left.no-console { --console:0px; } #left.no-console #console-card { display:none; }
 
 /* παλέτα */
 #palette { margin-right:10px; }
@@ -108,7 +117,7 @@ h2, h3, p { margin:0; }
 
 /* ---------- Οθόνη ---------- */
 #console { flex:1; min-height:0; overflow:auto; padding:6px 0; font:14px/1.5 var(--mono); }
-.ln { padding:0 12px 0 58px; position:relative; white-space:pre-wrap; overflow-wrap:anywhere; min-height:1.5em; content-visibility:auto; contain-intrinsic-height:auto 21px; }
+.ln { padding:0 12px 0 58px; position:relative; white-space:pre-wrap; overflow-wrap:anywhere; min-height:1.5em; }
 .ln::before { content:attr(data-n); position:absolute; left:0; width:46px; text-align:right; color:var(--gutter); user-select:none; }
 .ln.b { font-weight:700; }
 .ln.info { color:var(--info); } .ln.error { color:var(--error); } .ln.ok { color:var(--ok); } .ln.input { color:var(--in); }
@@ -182,6 +191,7 @@ h2, h3, p { margin:0; }
 #flow-wide[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-text); }
 #work.flow-wide { --side:62% !important; grid-template-columns:minmax(0,1fr) 10px var(--side); }
 #work.flow-wide #palette { display:none; }
+#work.no-side { --side:0px !important; } #work.no-side > #side, #work.no-side > #manual { display:none; }
 
 /* ---------- εγχειρίδιο ---------- */
 #work.reading #side { display:none; }
@@ -259,14 +269,17 @@ body:not(.printing) > .sheet { display:none; }
 }
 
 /* ---------- μικρότερες οθόνες ---------- */
+@media (max-width:1080px) { .toolbar { flex-wrap:wrap; } }
 @media (max-width:1600px) { .tool:not(.icon) span { display:none; } }
 @media (max-width:820px) {
   html, body { height:auto; } body { display:block; }
   .toolbar { flex-wrap:wrap; gap:4px; padding:6px 8px; position:sticky; top:0; z-index:10; }
   .tools { flex-wrap:wrap; } .head { flex-wrap:wrap; } #ask-value { flex-basis:140px; }
-  .brand { font-size:0; gap:0; } .speed, .sep, footer .by, #position, .split { display:none; }
+  .brand { font-size:0; gap:0; } .speed, .sep, footer .by, #position, .grip { display:none; }
   #work, #work.no-palette { display:flex; flex-direction:column; gap:10px; padding:8px; }
   #left { display:contents; }
+  .split { height:20px; } .split .arrow, .col .arrow { width:72px; height:20px; }
+  .col .arrow::before { border:4px solid transparent; border-top:6px solid; border-bottom:0; } .col .arrow[aria-expanded=false]::before { border:4px solid transparent; border-bottom:6px solid; border-top:0; }
   #palette { margin:0; max-height:45vh; }
   #editor-card { height:52vh; } #console-card { height:34vh; } #side { height:46vh; } #manual { height:calc(100dvh - 185px); min-height:380px; scroll-margin-top:165px; } #side:has(#panel-flow:not([hidden])) { height:72vh; } #work.flow-wide #side { height:96vh; }
 }
