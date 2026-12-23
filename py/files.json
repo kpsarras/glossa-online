@@ -1,0 +1,18 @@
+[
+ "bridge.py",
+ "app/__init__.py",
+ "app/arrays.py",
+ "app/coach.py",
+ "app/glossa/__init__.py",
+ "app/glossa/analyzer.py",
+ "app/glossa/ast.py",
+ "app/glossa/errors.py",
+ "app/glossa/flowtext.py",
+ "app/glossa/interpreter.py",
+ "app/glossa/lexer.py",
+ "app/glossa/parser.py",
+ "app/keywords.py",
+ "app/markers.py",
+ "app/randinput.py",
+ "app/trace.py"
+]

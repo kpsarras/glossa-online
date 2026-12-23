@@ -1,0 +1,322 @@
+"""Γέφυρα ανάμεσα στη σελίδα και τον διερμηνευτή (ό,τι κάνει στα Windows το app/window/execution.py).
+
+Τρέχει μέσα σε Web Worker (js/worker.js). Ο φάκελος app/ έρχεται αυτούσιος από την έκδοση Windows
+(tools/sync_core.py)· ό,τι χρειάζεται μόνο η online έκδοση γράφεται εδώ. Κάθε συνάρτηση επιστρέφει JSON.
+"""
+import json
+import sys
+import time
+
+from app import keywords
+from app.arrays import ArrayInsight, changed_positions
+from app.coach import find_tips
+from app.glossa import (GlossaError, GlossaRuntimeError, InputRequest, Interpreter, OutputEvent, StepEvent,
+                        analyze, interpreter, parse)
+from app.markers import _norm, auto_inputs, eval_bound, regions
+from app.randinput import random_value
+from app.trace import OUTPUT_KEY, TraceRecorder, array_text, value_text
+
+sys.set_int_max_str_digits(0)         # π.χ. ΓΡΑΨΕ με πολύ μεγάλο παραγοντικό
+sys.setrecursionlimit(20000)          # όπως στο main.py των Windows (αναδρομικές συναρτήσεις)
+
+RANDOM_INPUT_LIMIT = 2000
+CELLS_1D = 300                        # πόσα κελιά πίνακα στέλνουμε στη σελίδα (μεγαλύτεροι: «παράθυρο»)
+ROWS_2D, COLS_2D = 60, 30
+TYPE_NAMES = {"ΑΚΕΡΑΙΑ": "Ακέραια", "ΠΡΑΓΜΑΤΙΚΗ": "Πραγματική", "ΧΑΡΑΚΤΗΡΑΣ": "Χαρακτήρας", "ΛΟΓΙΚΗ": "Λογική"}
+
+
+def _n(count, one, many):
+    return f"{count} {one if count == 1 else many}"
+
+
+def _window(size, limit, active):
+    """Ποιες θέσεις δείχνουμε όταν ο πίνακας δεν χωρά: από την αρχή, ή γύρω από το ενεργό στοιχείο."""
+    if size <= limit:
+        return 0, size
+    lo = 0 if active is None or active < limit else active - limit // 2
+    lo = min(lo, size - limit)
+    return lo, lo + limit
+
+
+def _finite(v):
+    """Αριθμός για τις ράβδους (το JSON δεν έχει άπειρο ούτε τεράστιους ακεραίους)."""
+    return float(v) if interpreter.is_number(v) and abs(v) < 1e300 else None
+
+
+class Session:
+    def __init__(self):
+        self.show_warnings = True
+        self.runner = None
+        self.interp = None
+
+    # ---------- ρυθμίσεις ----------
+    def configure(self, options: str):
+        o = json.loads(options)
+        self.show_warnings = o.get("warnings", True)
+        interpreter.set_decimals(o.get("decimals", -1))
+        keywords.set_goto(o.get("goto", False))
+        keywords.set_fold_names(o.get("foldLatin", False))
+
+    # ---------- έλεγχος ----------
+    def _check(self, code, for_run):
+        """(πρόγραμμα ή None, γραμμές Οθόνης, επισημάνσεις για τον επεξεργαστή)."""
+        self.source = code.split("\n")
+        try:
+            program = parse(code)
+        except GlossaError as e:
+            return None, self._error(e), [self._mark(e.line, "error", e.message)]
+        except RecursionError:
+            e = GlossaError("Η έκφραση είναι υπερβολικά σύνθετη.")
+            return None, self._error(e), []
+        diags = [d for d in analyze(program) if self.show_warnings or d.severity == "error"]
+        errors = [d for d in diags if d.severity == "error"]
+        warnings = [d for d in diags if d.severity == "warning"]
+        out = []
+        counted = _n(len(warnings), "προειδοποίηση", "προειδοποιήσεις")
+        if errors:
+            out.append([f"Βρέθηκαν {_n(len(errors), 'λάθος', 'λάθη')} και {counted}. Διόρθωσε τα λάθη για να μπορέσει "
+                        f"να εκτελεστεί το πρόγραμμα.", "error", True])
+        elif not for_run:
+            out.append([f"✓ Δεν βρέθηκαν λάθη{f' ({counted})' if warnings else ''}.", "ok", True])
+        for d in errors + warnings:
+            out += self._diagnostic(d.severity, "Λάθος" if d.severity == "error" else "Προειδοποίηση", d.line, d.message)
+        if not errors and self.show_warnings:
+            for t in find_tips(program, strong_only=True):
+                out += self._diagnostic("info", "🧠 Μήπως…", t.line, t.message)
+        return (None if errors else program), out, [self._mark(d.line, d.severity, d.message) for d in diags]
+
+    @staticmethod
+    def _mark(line, severity, message):
+        return {"line": line, "severity": severity, "message": message}
+
+    def _diagnostic(self, severity, title, line, message):
+        icon = {"error": "✖", "warning": "⚠"}.get(severity, "")
+        out = [[f"{icon} {title}{f' — γραμμή {line}' if line else ''}".strip(), severity, True]]
+        if line and line <= len(self.source) and self.source[line - 1].strip():
+            out.append([f"    {line:>3} │ {self.source[line - 1].strip()}", "code", False])
+        out.append([f"    {message}", "normal", False])
+        return out
+
+    def _error(self, e):
+        return self._diagnostic("error", e.kind, e.line, e.message)
+
+    def check(self, code):
+        program, out, marks = self._check(code, False)
+        return json.dumps({"ok": program is not None, "out": out, "marks": marks})
+
+    # ---------- εκτέλεση ----------
+    def start(self, code, random_inputs=False):
+        self.close()
+        program, out, marks = self._check(code, True)
+        if program is None:
+            return json.dumps({"ok": False, "out": out, "marks": marks})
+        self.interp = Interpreter(program)
+        self.runner = self.interp.run()
+        self.recorder = TraceRecorder(program)
+        self.trace_sent = 0
+        self.insight = ArrayInsight(program)
+        self.regions = regions(code)
+        self.prev_arrays = {}
+        self.event = None
+        self.pending = None
+        self.asking = None
+        self.random_count = 0
+        self.queue = auto_inputs(code) or []
+        self.random = random_inputs and not self.queue
+        out.append([f"▶ Εκτέλεση: {program.main.text}", "info", True])
+        if self.random:
+            out.append(["🎲 Οι ΔΙΑΒΑΣΕ παίρνουν τυχαίες τιμές.", "info", False])
+        if self.queue:
+            out.append([f"Οι ΔΙΑΒΑΣΕ παίρνουν αυτόματα {len(self.queue)} τιμές από τη γραμμή «! Είσοδος».", "info", False])
+        blocks = [program.main, *program.subprograms.values()]
+        arrays = any(d.dims for b in blocks for d in b.vars) or bool(self.insight.index_vars)
+        return json.dumps({"ok": True, "out": out, "marks": marks, "arrays": arrays})
+
+    def give(self, value, all_random=False):
+        """Η τιμή που έδωσε ο χρήστης στη ΔΙΑΒΑΣΕ που περιμένει."""
+        self.pending, self.asking = value, None
+        if all_random:
+            self.random, self.random_count = True, 0
+
+    def advance(self, max_steps, ms, breakpoints, run_to=0):
+        """Προχωρά έως max_steps εντολές ή ms χιλιοστά. state: step, break, input, done, error."""
+        out, steps = [], 0
+        bps = set(breakpoints)
+        end = time.monotonic() + ms / 1000
+        state, extra = "step", {}
+        try:
+            while True:
+                event = self.runner.send(self.pending)
+                self.pending = None
+                if isinstance(event, StepEvent):
+                    self.recorder.on_step(event, self.interp.main_frame)
+                    self.event = event
+                    steps += 1
+                    if event.line in bps:
+                        out.append([f"● Σημείο διακοπής στη γραμμή {event.line} — F5 για συνέχεια", "info", False])
+                        state = "break"
+                        break
+                    if run_to and event.line == run_to:
+                        out.append([f"▸ Έφτασε στη γραμμή {event.line} (κέρσορας) — F5 για συνέχεια", "info", False])
+                        state = "break"
+                        break
+                    if steps >= max_steps or (steps % 64 == 0 and time.monotonic() > end):
+                        break
+                elif isinstance(event, OutputEvent):
+                    out.append([event.text, "normal", False])
+                    self.recorder.on_output(event.text)
+                elif isinstance(event, InputRequest):
+                    value = self._automatic(event, out)
+                    if value is None:
+                        self.asking = event
+                        state, extra = "input", {"ask": {"name": event.name, "type": event.vtype, "line": event.line}}
+                        break
+                    self.pending = value
+        except StopIteration:
+            state = "done"
+            out.append(["✓ Το πρόγραμμα ολοκληρώθηκε.", "ok", False])
+        except (GlossaError, RecursionError, OverflowError) as e:
+            if isinstance(e, RecursionError):
+                e = GlossaRuntimeError("Πάρα πολλές εμφωλευμένες κλήσεις (μάλλον ατέρμονη αναδρομή).")
+            elif isinstance(e, OverflowError):
+                e = GlossaRuntimeError("Ο αριθμός είναι πολύ μεγάλος.", self.event.line if self.event else None)
+            state, extra = "error", {"marks": [self._mark(e.line, "error", e.message)]}
+            out += self._error(e)
+        if state in ("done", "error"):
+            self._finish()
+        return json.dumps({"state": state, "out": out, "line": self.event.line if self.event else None, **extra})
+
+    def _automatic(self, event, out):
+        if self.queue:
+            value = self.queue.pop(0)
+            out.append([f"{event.name} ← {value}", "input", False])
+            return value
+        if self.random:
+            self.random_count += 1
+            if self.random_count > RANDOM_INPUT_LIMIT:
+                self.random = False
+                out.append([f"🎲 Σταμάτησαν οι τυχαίες τιμές μετά από {RANDOM_INPUT_LIMIT} ΔΙΑΒΑΣΕ (μήπως η επανάληψη "
+                            "περιμένει μια συγκεκριμένη τιμή για να τελειώσει;). Δώσε τις επόμενες τιμές εσύ.", "info", False])
+                return None
+            value = random_value(event.name, event.vtype)
+            out.append([f"{event.name} ← {value}  🎲", "input", False])
+            return value
+        return None
+
+    def random_for_input(self):
+        return random_value(self.asking.name, self.asking.vtype) if self.asking else ""
+
+    def _finish(self):
+        self.recorder.finish(self.interp.main_frame)
+        self.runner = None
+
+    def close(self):
+        if self.runner is not None:
+            self._finish()
+
+    # ---------- ό,τι φαίνεται στη δεξιά στήλη ----------
+    def view(self, finished=""):
+        """Μεταβλητές, πίνακες και νέες γραμμές του πίνακα τιμών. finished: "", "ok" ή "stop"."""
+        interp = self.interp
+        if interp is None:
+            return json.dumps({})
+        frame = self.event.frame if self.event else interp.main_frame
+        if finished == "ok" or frame is None:
+            frame = interp.main_frame
+        line = None if finished else (self.event.line if self.event else None)
+        data = {"trace": self._trace()}
+        if frame is not None:
+            data["vars"] = self._variables(frame, line)
+            data["arrays"] = self._arrays(frame, line, bool(finished))
+        return json.dumps(data)
+
+    def trace(self):
+        return json.dumps({"trace": self._trace()})
+
+    def _trace(self):
+        rec = self.recorder
+        new = rec.rows[self.trace_sent:]
+        start, self.trace_sent = self.trace_sent, len(rec.rows)
+        index = {k: i for i, k in enumerate(rec.columns)}
+        rows = []
+        for r in new:
+            cells = {index[k]: v for k, v in r.changes.items() if k != OUTPUT_KEY}
+            state = {index[k]: v for k, v in r.state.items() if k != OUTPUT_KEY and k not in r.changes}
+            rows.append({"line": r.line, "cells": cells, "rest": state, "out": r.changes.get(OUTPUT_KEY, "")})
+        return {"from": start, "columns": [rec.titles[k] for k in rec.columns], "rows": rows,
+                "truncated": rec.MAX_ROWS if rec.truncated else 0}
+
+    def _variables(self, frame, line):
+        rows = []
+        for name, var in frame.vars.items():
+            shown = var.vtype or (interpreter.type_of(var.value) if var.value is not None and not var.dims else "")
+            vtype = ("σταθ. " if var.is_const else "") + TYPE_NAMES.get(shown, shown) + (" [πίνακας]" if var.dims else "")
+            rows.append([name, var.text, vtype.strip(), array_text(var) if var.dims else value_text(var.value)])
+        stack = [f.block.text for f in self.interp.call_stack] or [frame.block.text]
+        return {"frame": id(frame), "stack": stack, "line": line, "rows": rows}
+
+    def _arrays(self, frame, line, finished):
+        accesses = self.insight.accesses(line, frame, self.interp) if line else []
+        arrays = []
+        for name, var in frame.vars.items():
+            if not var.dims:
+                continue
+            values = list(var.value)
+            key = (id(frame), name)
+            marks = {"read": {p for a, p, r in accesses if a == name and r != "w"},
+                     "write": {p for a, p, r in accesses if a == name and r == "w"},
+                     "changed": changed_positions(self.prev_arrays.get(key), values), "sorted": set(), "dimmed": set()}
+            self.prev_arrays[key] = values
+            active = next(iter(marks["write"] or marks["read"] or marks["changed"]), None)
+            info = {"name": var.text, "dims": list(var.dims)}
+            if len(var.dims) == 1:
+                self._regions(marks, _norm(var.text), values, frame, finished)
+                lo, hi = _window(var.dims[0], CELLS_1D, active)
+                shown = range(lo, hi)
+                info["from"] = [lo]
+                info["pointers"] = self._pointers(frame, name, var, lo, hi)
+            elif len(var.dims) == 2:
+                rows, cols = var.dims
+                r0, r1 = _window(rows, ROWS_2D, None if active is None else active // cols)
+                c0, c1 = _window(cols, COLS_2D, None if active is None else active % cols)
+                shown = [r * cols + c for r in range(r0, r1) for c in range(c0, c1)]
+                info["from"], info["cols"] = [r0, c0], c1 - c0
+            else:
+                shown = range(min(len(values), CELLS_1D))
+                info["from"] = [0]
+            info["cells"] = [value_text(values[p]) for p in shown]
+            info["numbers"] = [_finite(values[p]) for p in shown]
+            info["marks"] = {k: [i for i, p in enumerate(shown) if p in v] for k, v in marks.items() if v}
+            info["partial"] = len(info["cells"]) < len(values)
+            arrays.append(info)
+        return {"items": arrays, "stats": self.interp.stats, "block": frame.block.text}
+
+    def _pointers(self, frame, name, var, lo, hi):
+        out = {}
+        for vname in self.insight.index_vars.get((frame.block.name, name), []):
+            iv = frame.vars.get(vname)
+            if iv and not iv.dims and not iv.is_const and type(iv.value) is int and lo < iv.value <= hi:
+                out.setdefault(iv.value - 1 - lo, []).append(iv.text)
+        return out
+
+    def _regions(self, marks, name, values, frame, finished):
+        """Οι γραμμές «! Ταξινομημένο: Π[α..β]» και «! Περιοχή: Π[α..β]» (όπως στο arrayview των Windows)."""
+        n = len(values)
+        mine = [r for r in self.regions if r.array == name]
+        for reg in mine:
+            lo, hi = eval_bound(reg.lo, frame), eval_bound(reg.hi, frame)
+            if lo is None or hi is None:
+                continue
+            lo, hi = max(lo, 1), min(hi, n)
+            if reg.kind == "sorted":
+                if hi >= n - 1 and lo <= 1:
+                    hi = n
+                marks["sorted"] |= set(range(lo - 1, hi))
+            elif not finished:
+                marks["dimmed"] |= set(range(n)) - set(range(lo - 1, hi))
+        if finished and any(r.kind == "sorted" for r in mine):
+            if all(a is not None and b is not None and a <= b for a, b in zip(values, values[1:])):
+                marks["sorted"] = set(range(n))
+
+
+session = Session()

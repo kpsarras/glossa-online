@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossa++ online</title>
+<meta name="description" content="Διερμηνευτής της ΓΛΩΣΣΑΣ στον browser, για την Πληροφορική Γ΄ Λυκείου. Δημιουργός: Κωνσταντίνος Ψαρράς.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="js/app.js">
+<script>
+  // το θέμα πριν από την πρώτη σχεδίαση, για να μην αναβοσβήνει η σελίδα
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('glossa-online/settings') ?? '{}').theme ?? 'light'; }
+  catch { document.documentElement.dataset.theme = 'light'; }
+</script>
+</head>
+<body>
+<header class="toolbar">
+  <span class="brand"><img src="icons/icon.svg" alt="" width="28" height="28">Glossa++</span>
+  <div class="tools">
+    <button class="tool" data-menu="menu-new" title="Νέο πρόγραμμα ή αλγόριθμος"><img src="icons/new.svg" alt=""><span>Νέο</span></button>
+    <button class="tool" data-act="open" title="Άνοιγμα αρχείου .glo ή .alg (Ctrl+O)"><img src="icons/open.svg" alt=""><span>Άνοιγμα</span></button>
+    <button class="tool" data-act="save" title="Αποθήκευση (Ctrl+S)"><img src="icons/save.svg" alt=""><span>Αποθήκευση</span></button>
+    <button class="tool" data-menu="menu-examples" title="Έτοιμα παραδείγματα"><img src="icons/manual.svg" alt=""><span>Παραδείγματα</span></button>
+    <i class="sep"></i>
+    <button class="tool" data-act="check" title="Έλεγχος χωρίς εκτέλεση (F7)"><img src="icons/check.svg" alt=""><span>Έλεγχος</span></button>
+    <button class="run" data-act="run" title="Εκτέλεση ή συνέχεια (F5)"><img src="icons/play.svg" alt=""><span id="run-label">Εκτέλεση</span></button>
+    <button class="tool" data-act="step" title="Επόμενο βήμα, ή παύση αν τρέχει (F10)"><img src="icons/step.svg" alt=""><span>Βήμα</span></button>
+    <button class="tool" data-act="stop" title="Διακοπή (Shift+F5 ή Esc)" disabled><img src="icons/stop.svg" alt=""><span>Διακοπή</span></button>
+    <label class="speed" title="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐢</span><input id="speed" type="range" min="1" max="10" aria-label="Ταχύτητα εκτέλεσης"><span aria-hidden="true">🐇</span></label>
+  </div>
+  <div class="tools end">
+    <button class="tool icon" data-act="help" title="Βοήθεια και συντομεύσεις (F1)" aria-label="Βοήθεια">?</button>
+    <button class="tool icon" data-act="settings" title="Ρυθμίσεις" aria-label="Ρυθμίσεις">⚙</button>
+    <button class="tool icon" data-act="theme" title="Φωτεινό ή σκούρο θέμα (Ctrl+Shift+D)" aria-label="Εναλλαγή θέματος"><img id="theme-icon" src="icons/moon.svg" alt=""></button>
+  </div>
+</header>
+
+<div class="menu" id="menu-new" hidden>
+  <button data-act="new-program">Νέο πρόγραμμα</button>
+  <button data-act="new-algorithm">Νέος αλγόριθμος</button>
+</div>
+<div class="menu" id="menu-examples" hidden></div>
+
+<main id="work">
+  <section class="card" id="palette" aria-label="Παλέτα εντολών">
+    <div class="head"><h2>Εντολές</h2><button class="mini" data-act="palette" title="Απόκρυψη (Ctrl+Shift+P)" aria-label="Απόκρυψη παλέτας">✕</button></div>
+    <input id="palette-search" type="search" placeholder="Αναζήτηση εντολής…" aria-label="Αναζήτηση εντολής">
+    <div id="palette-list"></div>
+  </section>
+
+  <div id="left">
+    <section class="card" id="editor-card" aria-label="Επεξεργαστής">
+      <div class="head">
+        <button class="mini" id="palette-open" data-act="palette" title="Παλέτα εντολών (Ctrl+Shift+P)">☰ Εντολές</button>
+        <h2 id="file-name">Χωρίς όνομα</h2><span class="sub" id="file-info"></span>
+      </div>
+      <div id="editor"></div>
+    </section>
+    <div class="split row" id="split-row" role="separator" aria-orientation="horizontal" aria-label="Ύψος Οθόνης" tabindex="0"></div>
+    <section class="card" id="console-card" aria-label="Οθόνη">
+      <div class="head">
+        <h2>Οθόνη</h2><span class="sub">έξοδος</span><i class="grow"></i>
+        <label class="check" title="Οι ΔΙΑΒΑΣΕ παίρνουν τυχαίες τιμές, ανάλογα με τον τύπο και το όνομα"><input type="checkbox" id="random"> 🎲 Τυχαίες τιμές</label>
+        <button class="mini" data-act="copy-output">Αντιγραφή</button>
+        <button class="mini" data-act="clear">Καθαρισμός</button>
+      </div>
+      <div id="console" role="log" aria-label="Έξοδος προγράμματος" tabindex="0"></div>
+      <form id="ask" hidden>
+        <b class="badge">ΔΙΑΒΑΣΕ</b><label for="ask-value" id="ask-name"></label><span id="ask-type"></span>
+        <input id="ask-value" autocomplete="off" spellcheck="false">
+        <button class="mini" type="button" data-act="random-one" title="Βάζει μια τυχαία τιμή στο πεδίο">🎲 Τυχαία</button>
+        <button class="mini" type="button" data-act="random-all" title="Τυχαίες τιμές και σε όλες τις επόμενες ΔΙΑΒΑΣΕ">🎲 Όλες</button>
+        <button class="primary">Εντάξει</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="split col" id="split-col" role="separator" aria-orientation="vertical" aria-label="Πλάτος δεξιάς στήλης" tabindex="0"></div>
+
+  <section class="card" id="side" aria-label="Παρακολούθηση εκτέλεσης">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-vars" aria-controls="panel-vars" data-tab="vars">Μεταβλητές</button>
+      <button role="tab" id="tab-trace" aria-controls="panel-trace" data-tab="trace">Πίνακας τιμών</button>
+      <button role="tab" id="tab-arrays" aria-controls="panel-arrays" data-tab="arrays" title="F9">Πίνακες</button>
+    </div>
+    <div class="panel" id="panel-vars" role="tabpanel" aria-labelledby="tab-vars"></div>
+    <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
+      <div class="bar"><label class="check"><input type="checkbox" id="only-changes" checked> Μόνο οι αλλαγές</label><i class="grow"></i>
+        <button class="mini" data-act="copy-trace" title="Για επικόλληση σε Word ή Excel">Αντιγραφή</button></div>
+      <div class="scroll" id="trace"></div>
+    </div>
+    <div class="panel" id="panel-arrays" role="tabpanel" aria-labelledby="tab-arrays" hidden>
+      <div class="bar">
+        <select id="arrays-direction" aria-label="Απεικόνιση"><option value="v">Κατακόρυφα</option><option value="h">Οριζόντια</option></select>
+        <label class="check"><input type="checkbox" id="arrays-bars"> Ράβδοι</label>
+      </div>
+      <div class="scroll" id="arrays"></div>
+      <div class="legend"><span class="read">διαβάζεται</span><span class="write">θα γραφτεί</span><span class="changed">μόλις άλλαξε</span><span class="sorted">στη θέση του</span></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="chip" id="state">Φορτώνει…</span><span id="message" role="status"></span><i class="grow"></i>
+  <span class="chip" id="mode">ΓΛΩΣΣΑ</span><span class="chip" id="position"></span>
+  <span class="by">Δημιουργός: Κωνσταντίνος Ψαρράς</span>
+</footer>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Ρυθμίσεις</h2>
+    <label>Μέγεθος γραμμάτων <input type="number" name="size" min="10" max="40"></label>
+    <label>Πραγματικοί αριθμοί <select name="decimals"></select></label>
+    <label class="check"><input type="checkbox" name="warnings"> Προειδοποιήσεις πριν την εκτέλεση</label>
+    <label class="check"><input type="checkbox" name="upper"> Μικρά σε ΚΕΦΑΛΑΙΑ καθώς πληκτρολογώ</label>
+    <label class="check"><input type="checkbox" name="latin"> Διόρθωση λέξεων γραμμένων με αγγλικά (grapse → ΓΡΑΨΕ)</label>
+    <label class="check"><input type="checkbox" name="autoArrays"> Άνοιγμα της καρτέλας «Πίνακες» όταν το πρόγραμμα έχει πίνακα</label>
+    <label class="check"><input type="checkbox" name="foldLatin"> Λατινικό A = ελληνικό Α στα ονόματα</label>
+    <label class="check"><input type="checkbox" name="goto"> GOTO (μόνο για επίδειξη)</label>
+    <div class="actions"><button type="button" class="mini" data-act="convert">Κεφαλαία σε όλο τον κώδικα</button><i class="grow"></i><button class="primary">Κλείσιμο</button></div>
+  </form>
+</dialog>
+
+<dialog id="help">
+  <form method="dialog">
+    <h2>Glossa++ online</h2>
+    <p>Γράψε πρόγραμμα σε ΓΛΩΣΣΑ ή αλγόριθμο σε ψευδογλώσσα και πάτα «Εκτέλεση». Ο κώδικας τρέχει στον υπολογιστή σου και κρατιέται σε αυτόν τον browser. Για να τον έχεις και αλλού, πάτα «Αποθήκευση».</p>
+    <table>
+      <tr><td><kbd>F5</kbd><td>Εκτέλεση, ή συνέχεια μετά από παύση
+      <tr><td><kbd>F10</kbd><td>Επόμενο βήμα, ή παύση αν τρέχει
+      <tr><td><kbd>Ctrl</kbd> <kbd>F10</kbd><td>Εκτέλεση μέχρι τον κέρσορα
+      <tr><td><kbd>Shift</kbd> <kbd>F5</kbd> ή <kbd>Esc</kbd><td>Διακοπή
+      <tr><td><kbd>F7</kbd><td>Έλεγχος χωρίς εκτέλεση
+      <tr><td><kbd>F9</kbd><td>Καρτέλα «Πίνακες» και πίσω
+      <tr><td>Κλικ στον αριθμό γραμμής<td>Σημείο διακοπής (και <kbd>Ctrl</kbd> <kbd>B</kbd>)
+      <tr><td><kbd>Ctrl</kbd> <kbd>Space</kbd><td>Λίστα συμπλήρωσης
+      <tr><td><kbd>Shift</kbd> <kbd>Enter</kbd><td>Συνέχεια της ίδιας εντολής με «&amp;»
+      <tr><td><kbd>Ctrl</kbd> <kbd>F</kbd><td>Εύρεση και αντικατάσταση
+      <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd> / <kbd>S</kbd><td>Άνοιγμα / αποθήκευση
+    </table>
+    <p>Με μια γραμμή <code>! Είσοδος: 5, 8, 12</code> οι ΔΙΑΒΑΣΕ παίρνουν αυτόματα αυτές τις τιμές.</p>
+    <div class="actions"><span class="sub" id="version"></span><i class="grow"></i><button class="primary">Κλείσιμο</button></div>
+  </form>
+</dialog>
+<input type="file" id="file" accept=".glo,.gls,.alg,.txt" hidden>
+<noscript>Το Glossa++ online χρειάζεται JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

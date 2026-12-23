@@ -1,0 +1,90 @@
+"""Έλεγχοι της γέφυρας χωρίς browser: python -m unittest discover tests"""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "py"))
+
+from bridge import Session  # noqa: E402
+
+NAME = "ΠΡΟΓΡΑΜΜΑ Τ\nΜΕΤΑΒΛΗΤΕΣ\n  ΑΚΕΡΑΙΕΣ: {}\nΑΡΧΗ\n{}\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"
+
+
+def run(code, inputs=()):
+    """Τρέχει ως το τέλος. Επιστρέφει (τελική κατάσταση, γραμμές εξόδου του προγράμματος, session)."""
+    s, inputs = Session(), list(inputs)
+    first = json.loads(s.start(code))
+    if not first["ok"]:
+        return "check", [x[0] for x in first["out"]], s
+    out = []
+    while True:
+        r = json.loads(s.advance(10**9, 1000, []))
+        out += [x[0] for x in r["out"]]
+        if r["state"] == "input":
+            s.give(str(inputs.pop(0)))
+        elif r["state"] in ("done", "error"):
+            return r["state"], out, s
+
+
+class Bridge(unittest.TestCase):
+    def test_every_example_runs(self):
+        values = {"algorithmos_fysalida.alg": [3, 9, 1, 5], "algorithmos_megistos.alg": [3, 9, 1, 14], "dyadiki.glo": [13],
+                  "epilekse.glo": [25, 17], "fysalida.glo": [6, 5, 4, 3, 2, 1], "meso_oro.glo": [10, 15, 20]}
+        for f in (ROOT / "examples").iterdir():
+            with self.subTest(f.name):
+                state, out, _ = run(f.read_text("utf-8"), values.get(f.name, []))
+                self.assertEqual(state, "done", out)
+
+    def test_step_shows_next_line_and_values(self):
+        s = Session()
+        s.start(NAME.format("α", "α <- 5\nΓΡΑΨΕ α"))
+        self.assertEqual(json.loads(s.advance(1, 1000, []))["line"], 5)
+        r = json.loads(s.advance(1, 1000, []))
+        self.assertEqual((r["state"], r["line"]), ("step", 6))
+        view = json.loads(s.view())
+        self.assertEqual(view["vars"]["rows"][0][3], "5")
+        self.assertEqual(view["trace"]["rows"][0]["cells"], {"0": "5"})
+        self.assertEqual(json.loads(s.view())["trace"]["rows"], [])          # κάθε γραμμή στέλνεται μία φορά
+
+    def test_breakpoint_and_run_to(self):
+        s = Session()
+        s.start(NAME.format("ι", "ΓΙΑ ι ΑΠΟ 1 ΜΕΧΡΙ 3\nΓΡΑΨΕ ι\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\nΓΡΑΨΕ 'τέλος'"))
+        r = json.loads(s.advance(10**9, 1000, [6]))
+        self.assertEqual((r["state"], r["line"]), ("break", 6))
+        r = json.loads(s.advance(10**9, 1000, [], 8))
+        self.assertEqual((r["state"], r["line"]), ("break", 8))
+
+    def test_errors(self):
+        state, out, _ = run(NAME.format("α", "α <- 5 DIV 0"))
+        self.assertEqual(state, "error")
+        self.assertIn("DIV με το μηδέν", out[-1])
+        self.assertEqual(run(NAME.format("α", "β <- 1"))[0], "check")
+        state, out, _ = run(NAME.format("α", "ΔΙΑΒΑΣΕ α"), ["x"])
+        self.assertIn("περιμένει ακέραιο", out[-1])
+
+    def test_endless_recursion_is_an_error(self):
+        code = (NAME.format("α", "α <- Φ(1)\nΓΡΑΨΕ α") + "\nΣΥΝΑΡΤΗΣΗ Φ(ν): ΑΚΕΡΑΙΑ\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: ν\nΑΡΧΗ\n"
+                "Φ <- Φ(ν + 1)\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ")
+        state, out, _ = run(code)
+        self.assertEqual(state, "error")
+        self.assertIn("αναδρομή", out[-1])
+
+    def test_automatic_and_random_input(self):
+        state, out, _ = run("! Είσοδος: 4, 6\n" + NAME.format("α, β", "ΔΙΑΒΑΣΕ α, β\nΓΡΑΨΕ α + β"))
+        self.assertEqual((state, out[-2]), ("done", "10"))
+        s = Session()
+        s.start(NAME.format("α", "ΔΙΑΒΑΣΕ α\nΓΡΑΨΕ α"), True)
+        self.assertEqual(json.loads(s.advance(10**9, 1000, []))["state"], "done")
+
+    def test_huge_numbers_and_arrays_reach_the_page(self):
+        s = run(NAME.format("Π[500], ι", "ΓΙΑ ι ΑΠΟ 1 ΜΕΧΡΙ 500\nΠ[ι] <- 10 ^ ι\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ"))[2]
+        a = json.loads(s.view("ok"))["arrays"]["items"][0]
+        self.assertTrue(a["partial"])
+        self.assertEqual(len(a["cells"]), 300)
+        self.assertIsNone(a["numbers"][-1] if a["from"] != [0] else None)
+
+
+if __name__ == "__main__":
+    unittest.main()
