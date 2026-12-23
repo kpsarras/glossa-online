@@ -1,0 +1,14 @@
+/* Το διάγραμμα ροής σε δική του σελίδα (flow.html). Το ίδιο το διάγραμμα ακολουθεί το style.css. */
+html:has(body.flow-page), body.flow-page { height:100%; overflow:hidden; }
+body.flow-page { display:flex; flex-direction:column; background:var(--flow-bg); }
+.flow-page > header { flex-wrap:wrap; gap:6px 8px; background:var(--surface); border-bottom:1px solid var(--border); }
+.flow-page #flow-block { max-width:100%; }
+.flow-page .note { margin:0; }
+#message { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); max-width:calc(100vw - 32px); padding:9px 16px; border-radius:10px; background:var(--text); color:var(--surface); box-shadow:0 4px 16px #0004; }
+#paper { display:none; }
+@media print {
+  html:has(body.flow-page), body.flow-page { height:auto; overflow:visible; display:block; background:#fff !important; color-scheme:light !important; }
+  body.flow-page > * { display:none !important; }
+  body.flow-page > #paper { display:block !important; color:#000; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  #paper h1 { margin:0 0 8px; font-size:13pt; } #paper svg { display:block; margin:0 auto; break-inside:avoid; }
+}

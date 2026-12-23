@@ -4,6 +4,7 @@ import * as ed from './editor.js';
 import * as files from './files.js';
 import * as ui from './panels.js';
 import * as flow from './flow.js';
+import * as flowPage from './flow-window.js';
 import * as printing from './print.js';
 import * as manual from './manual.js';
 import * as lab from './lab.js';
@@ -58,7 +59,7 @@ function restartWorker(message) {
   startWorker();
   hideAsk(null);
   ed.showExecLine(null);
-  flow.highlight(null);
+  showFlowLine(null);
   setState('idle');
   ui.write([[message, 'info', false]]);
 }
@@ -90,16 +91,16 @@ const on = {
     if (line === 'last') line = lastLine;
     if (line) lastLine = line;
     ed.showExecLine(line);
-    flow.highlight(line);
+    showFlowLine(line);
     setState(paused ? 'paused' : 'running');
   },
   view: data => ui.update(data),
   ask({ask}) {
     asking = ask;
     if (hidden.console) setHidden('console', false);           // εκεί γράφεται η τιμή
-    setState('input');
     ed.showExecLine(ask.line);
-    flow.highlight(ask.line);
+    showFlowLine(ask.line);
+    setState('input');
     ui.startWait(ask.name);
     $('ask-name').textContent = ask.name + ' =';
     $('ask-type').textContent = TYPE_HINT[ask.type] ? `(${TYPE_HINT[ask.type]})` : '';
@@ -114,7 +115,7 @@ const on = {
     hideAsk(null);
     if (how === 'stopped') ui.write([['■ Η εκτέλεση διακόπηκε από τον χρήστη.', 'info', false]]);
     ed.showExecLine(null);
-    flow.highlight(null);
+    showFlowLine(null);
     setState('idle');
     if (how === 'check') ui.resetPanels('Διόρθωσε τα λάθη και πάτα ξανά «Εκτέλεση».');
   },
@@ -123,6 +124,7 @@ let lastLine = null;
 
 function setState(s) {
   state = s;
+  flowPage.run();
   const running = s !== 'idle';
   const [text, cls] = {idle: ready ? ['● Έτοιμο', ''] : ['Φορτώνει ο διερμηνευτής…', 'wait'], running: ready ? ['▶ Εκτελείται', 'run'] : ['Φορτώνει ο διερμηνευτής…', 'wait'],
     paused: ['⏸ Παύση', 'pause'], input: ['⌨ Περιμένει τιμή', 'pause']}[s];
@@ -267,6 +269,9 @@ const actions = {
   },
   help: () => $('help').showModal(),
   'flow-wide'() { flowWide = !flowWide; showTab('flow'); },
+  'flow-window'() {
+    if (!flowPage.open()) toast('Ο browser εμπόδισε το παράθυρο του διαγράμματος. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
+  },
   'flow-in': () => flow.zoomBy(1.2),
   'flow-out': () => flow.zoomBy(1 / 1.2),
   'flow-fit': flow.fit,
@@ -373,10 +378,13 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 
 // ================= διάγραμμα ροής =================
 // Φτιάχνεται από τον κώδικα όσο η καρτέλα είναι ανοιχτή· σε συντακτικό λάθος μένει το προηγούμενο, ξεθωριασμένο.
+let flowLine = null;
+function showFlowLine(line) { flowLine = line; flow.highlight(line); }
 let flowTurn = 0, flowWide = false, flowCode = '', flowTimer;
 const askFlow = (code, dark, group = $('flow-group').checked, mono = $('flow-mono').checked) => request('flow', {code, dark, group, mono});
 async function refreshFlow() {
   clearTimeout(flowTimer);
+  if (ready) flowPage.refresh();
   if (tab !== 'flow') return;
   const code = ed.code(), turn = ++flowTurn, data = await askFlow(code, settings.theme === 'dark');
   if (turn !== flowTurn) return;
@@ -385,6 +393,14 @@ async function refreshFlow() {
 }
 const paperFlow = () => askFlow(flowCode, false);          // η εικόνα βγαίνει πάντα με φωτεινά χρώματα
 $('flow-group').onchange = $('flow-mono').onchange = refreshFlow;
+flowPage.setup({
+  ask: (dark, group, mono) => askFlow(ed.code(), dark, group, mono),
+  dark: () => settings.theme === 'dark',
+  options: () => ({group: $('flow-group').checked, mono: $('flow-mono').checked}),
+  run: () => ({line: flowLine, state, name: asking?.name}),
+  goTo: line => ed.goTo(line),
+  act: name => { if (['run', 'step', 'stop'].includes(name) && !document.querySelector('dialog[open]')) act(name); },
+});
 flow.onLine(line => { ed.goTo(line); if (matchMedia('(min-width:821px)').matches) ed.focusEditor(); });
 
 let paletteMode;

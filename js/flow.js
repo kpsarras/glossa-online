@@ -1,6 +1,5 @@
 // Διάγραμμα ροής: τα σχήματα έρχονται έτοιμα (θέσεις, χρώματα) από το app/flowchart.py και εδώ γίνονται SVG.
 import {FLOW_FONTS} from './fonts.js';
-import {el} from './panels.js';
 import {download} from './download.js';
 
 const $ = id => document.getElementById(id);
@@ -147,7 +146,7 @@ async function paper(ask) {
   return {name: 'διάγραμμα_' + block.name, w, h, blob: new Blob([new XMLSerializer().serializeToString(s)], {type: 'image/svg+xml'})};
 }
 async function png({w, h, blob}) {
-  const url = URL.createObjectURL(blob), img = new Image(), canvas = el('canvas');
+  const url = URL.createObjectURL(blob), img = new Image(), canvas = document.createElement('canvas');
   try {
     img.src = url;
     await img.decode();
