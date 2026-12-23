@@ -244,7 +244,7 @@ kbd, code { font:12.5px var(--mono); padding:1px 5px; border:1px solid var(--bor
 .ai-quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } .ai-quick button { display:grid; padding:5px 4px; border-color:var(--border); font-size:13px; } .ai-quick .sub { font-size:11.5px; }
 .ai-write { display:flex; align-items:end; gap:6px; } .ai-write textarea { flex:1; min-width:0; resize:none; padding:7px 10px; font:inherit; color:inherit; border:1px solid var(--border); border-radius:10px; background:var(--input); } .ai-write button { width:38px; height:36px; padding:0; font-size:17px; }
 .ai-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; } .ai-foot .sub { font-size:11.5px; }
-#mentor-key { width:min(540px,calc(100vw - 24px)); } dialog label.ai-field { display:grid; justify-content:stretch; gap:4px; } .ai-field input { width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:7px; background:var(--input); } #mentor-key-error { padding:0; } #mentor-key-error:empty { display:none; } #mentor-key a { color:var(--accent-text); }
+#mentor-key { width:min(540px,calc(100vw - 24px)); } dialog label.ai-field { display:grid; justify-content:stretch; gap:4px; } .ai-field :is(input, select) { width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:7px; background:var(--input); } #mentor-key-error { padding:0; } #mentor-key-error:empty { display:none; } #mentor-key a { color:var(--accent-text); }
 
 /* ---------- κοινοποίηση με link ---------- */
 #linked { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 12px; background:var(--accent-soft); color:var(--accent-text); border-bottom:1px solid var(--border); font-size:13px; }

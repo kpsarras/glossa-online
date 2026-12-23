@@ -1,9 +1,9 @@
-// Μέντωρ-ΑΙ: συζήτηση στη δεξιά στήλη, όπως στα Windows, με κλειδί που βάζει ο ίδιος ο χρήστης.
+// Μέντωρ-ΑΙ: συζήτηση στη δεξιά στήλη, όπως στα Windows, με πάροχο και κλειδί που βάζει ο ίδιος ο χρήστης.
 import * as ed from './editor.js';
 import {el} from './panels.js';
 import {inline, allPages} from './manual.js';
 import {system, question} from './mentor-prompt.js';
-import {ask, GeminiError, MODEL} from './gemini.js';
+import {ask, customUrl, ProviderError, PROVIDERS} from './providers.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'glossa-online/mentor-key', MAX_CODE = 12000, HISTORY = 2;
@@ -11,46 +11,90 @@ const LABELS = {error: '🐞 Τι φταίει;', hint: '💡 Υπόδειξη',
 const box = $('mentor-chat'), input = $('mentor-text'), form = $('mentor-key').querySelector('form');
 let app, talk = [], running = null;
 
-// ================= κλειδί =================
-// Στη μνήμη της καρτέλας, ή στον browser αν το ζητήσει ο χρήστης.
+// ================= κλειδιά =================
+// Ένα κλειδί για κάθε πάροχο, στη μνήμη της καρτέλας ή στον browser αν το ζητήσει ο χρήστης.
 const area = kind => { try { return window[kind]; } catch { return null; } };
-const readKey = () => { for (const k of ['sessionStorage', 'localStorage']) { try { const v = area(k)?.getItem(KEY); if (v) return v; } catch { /* κλειστή αποθήκη */ } } return memory; };
-let memory = '';
-function writeKey(key, remember) {
-  memory = key;
+let memory = {};
+function readKeys() {
   for (const k of ['sessionStorage', 'localStorage']) {
-    try { if (key && (k === 'localStorage') === remember) area(k).setItem(KEY, key); else area(k).removeItem(KEY); } catch { /* κλειστή αποθήκη */ }
+    let v = null;
+    try { v = area(k)?.getItem(KEY); } catch { /* κλειστή αποθήκη */ }
+    if (!v) continue;
+    try { return JSON.parse(v); } catch { return {gemini: v}; }        // η πρώτη έκδοση είχε μόνο το κλειδί του Gemini, σκέτο
+  }
+  return memory;
+}
+function writeKeys(keys, remember) {
+  memory = keys;
+  const any = Object.keys(keys).length > 0;
+  for (const k of ['sessionStorage', 'localStorage']) {
+    try { if (any && (k === 'localStorage') === remember) area(k).setItem(KEY, JSON.stringify(keys)); else area(k).removeItem(KEY); } catch { /* κλειστή αποθήκη */ }
   }
 }
-const options = () => app.store.get('mentor') ?? {};
-const ready = () => !!readKey() && !!options().adult;
+function options() {
+  const {model, ...o} = app.store.get('mentor') ?? {};
+  return {provider: 'gemini', url: '', remember: false, adult: false, ...o, models: o.models ?? (model ? {gemini: model} : {})};
+}
+/** Ό,τι χρειάζεται μια ερώτηση, ή null αν λείπει κάτι. */
+function current() {
+  const o = options(), p = PROVIDERS[o.provider], key = readKeys()[o.provider], model = o.models[o.provider] || p.model;
+  return key && model && (o.adult || !p.adults) ? {provider: o.provider, key, model, url: customUrl(o.url)} : null;
+}
 
-function openKey(message = '') {
-  form.key.value = readKey();
-  form.model.value = options().model ?? '';
-  form.model.placeholder = 'προεπιλογή: ' + MODEL;
-  form.remember.checked = !!options().remember;
-  form.adult.checked = !!options().adult;
+let draft;                     // όσα γράφονται στο παράθυρο για κάθε πάροχο, μέχρι την αποθήκευση
+form.provider.append(...Object.entries(PROVIDERS).map(([id, p]) => new Option(p.name, id)));
+function showProvider() {
+  const id = draft.provider = form.provider.value, p = PROVIDERS[id], custom = id === 'custom';
+  form.key.value = draft.keys[id] ?? '';
+  form.model.value = draft.models[id] ?? '';
+  form.model.placeholder = custom ? 'π.χ. openai/gpt-6-luna' : 'προεπιλογή: ' + p.model;
+  $('mentor-model-label').textContent = custom ? 'Μοντέλο' : 'Μοντέλο (προαιρετικό)';
+  $('mentor-url').hidden = !custom;
+  $('mentor-page').hidden = custom;
+  $('mentor-page').querySelector('a').href = p.page ?? '';
+  $('mentor-page').querySelector('a').textContent = 'σελίδα κλειδιών: ' + p.label;
+  $('mentor-adults').hidden = !p.adults;
+  $('mentor-terms').hidden = !!p.adults;
+  $('mentor-remove').hidden = !readKeys()[id];
+  $('mentor-key-error').textContent = '';
+}
+function openKey() {
+  const o = options();
+  draft = {keys: {...readKeys()}, models: {...o.models}};
+  form.provider.value = o.provider;
+  form.url.value = o.url;
+  form.remember.checked = o.remember;
+  form.adult.checked = o.adult;
   form.key.type = 'password';
-  $('mentor-key-error').textContent = message;
-  $('mentor-remove').hidden = !readKey();
+  showProvider();
   $('mentor-key').showModal();
   form.key.focus();
 }
+form.provider.onchange = showProvider;
+form.key.oninput = () => { draft.keys[draft.provider] = form.key.value; };
+form.model.oninput = () => { draft.models[draft.provider] = form.model.value; };
 form.onsubmit = e => {
   if (e.submitter?.value !== 'save') return;
-  const key = form.key.value.trim(), model = form.model.value.trim().replace(/^models\//, '');
-  const wrong = key.length < 20 || /[^\x21-\x7e]/.test(key) ? 'Επικόλλησε ολόκληρο το κλειδί σου.'
-    : model && !/^[\w.-]+$/.test(model) ? 'Το όνομα του μοντέλου δεν είναι σωστό.'
-    : !form.adult.checked ? 'Η Google επιτρέπει το Gemini API μόνο σε άτομα 18 ετών και άνω.' : '';
+  const id = draft.provider, p = PROVIDERS[id], key = form.key.value.trim(), model = form.model.value.trim().replace(/^models\//, '');
+  const wrong = key.length < 10 || /[^\x21-\x7e]/.test(key) ? 'Επικόλλησε ολόκληρο το κλειδί σου.'
+    : id === 'custom' && !customUrl(form.url.value) ? 'Γράψε τη διεύθυνση του παρόχου (https://…).'
+    : id === 'custom' && !model ? 'Γράψε το όνομα του μοντέλου.'
+    : model && !/^[\w.\-:/@]+$/.test(model) ? 'Το όνομα του μοντέλου δεν είναι σωστό.'
+    : p.adults && !form.adult.checked ? 'Η Google επιτρέπει το Gemini API μόνο σε άτομα 18 ετών και άνω.' : '';
   if (wrong) { e.preventDefault(); $('mentor-key-error').textContent = wrong; return; }
-  writeKey(key, form.remember.checked);
-  app.store.set('mentor', {model, remember: form.remember.checked, adult: true});
+  const o = options();
+  writeKeys({...readKeys(), [id]: key}, form.remember.checked);
+  app.store.set('mentor', {provider: id, models: {...o.models, [id]: model}, url: form.url.value.trim(), remember: form.remember.checked, adult: form.adult.checked});
   state();
 };
 $('mentor-show').onclick = () => { form.key.type = form.key.type === 'password' ? 'text' : 'password'; };
 $('mentor-cancel').onclick = () => $('mentor-key').close();
-$('mentor-remove').onclick = () => { writeKey('', false); app.store.set('mentor', null); $('mentor-key').close(); state(); };
+$('mentor-remove').onclick = () => {
+  const {[draft.provider]: gone, ...rest} = readKeys();
+  writeKeys(rest, options().remember);
+  $('mentor-key').close();
+  state();
+};
 
 // ================= εμφάνιση =================
 /** Απλό markdown της απάντησης. Όλα μπαίνουν ως κείμενο, ποτέ ως HTML. */
@@ -112,13 +156,14 @@ function bubble(m) {
   } else {
     m.body = el('div', 'ai-text');
     m.tools = el('div', 'ai-tools');
-    row.append(el('p', 'sub', `Μέντωρ-ΑΙ · ${LABELS[m.mode]}`), m.body, m.tools);
+    row.append(el('p', 'sub', 'Μέντωρ-ΑΙ'), m.body, m.tools);
   }
   m.row = row;
   box.append(row);
 }
 function paint(m) {
   m.row.classList.toggle('bad', !!m.error);
+  m.row.firstElementChild.textContent = `Μέντωρ-ΑΙ · ${LABELS[m.mode]} · ${m.model}`;
   if (m.error) {
     m.body.replaceChildren(el('p', '', '⚠ ' + m.error), ...(m.detail ? [el('p', 'sub', 'Αιτία: ' + m.detail)] : []));
     m.tools.replaceChildren(button('↻ Δοκίμασε ξανά', '', () => send(m)), ...(m.badKey ? [button('🗝 Κλειδί', '', () => openKey())] : []));
@@ -130,10 +175,10 @@ function paint(m) {
   ] : []));
 }
 function state() {
-  const on = ready(), {model} = options();
+  const c = current(), on = !!c;
   $('mentor-setup').hidden = on || !!talk.length;
   $('mentor-hello').hidden = !on || !!talk.length;
-  $('mentor-model').textContent = on ? `Gemini · ${model || MODEL}` : 'Βοηθός ΓΛΩΣΣΑΣ · δοκιμαστικά';
+  $('mentor-model').textContent = on ? `${PROVIDERS[c.provider].label} · ${c.model}` : 'Βοηθός ΓΛΩΣΣΑΣ · δοκιμαστικά';
   $('mentor-send').textContent = running ? '■' : '↑';
   $('mentor-send').title = running ? 'Διακοπή' : 'Αποστολή (Enter)';
   $('mentor-send').setAttribute('aria-label', $('mentor-send').title);
@@ -154,7 +199,7 @@ function errors() {
 }
 function start(mode, text) {
   if (running) return;
-  if (!ready()) return openKey();
+  if (!current()) return openKey();
   const needs = mode !== 'ask', whole = needs || $('mentor-code').checked ? ed.code() : '';
   if (needs && !whole.trim()) return app.toast('Γράψε πρώτα κώδικα στον επεξεργαστή.');
   if (!needs && !text) return input.focus();
@@ -172,9 +217,10 @@ const past = () => talk.filter(m => m.done).slice(-HISTORY).flatMap(m => [
 
 async function send(m) {
   if (running) return;
-  if (!ready()) return openKey();
+  const use = current();
+  if (!use) return openKey();
   const stop = running = new AbortController();
-  Object.assign(m, {text: '', error: '', detail: '', badKey: false, done: false, cut: ''});
+  Object.assign(m, {model: use.model, text: '', error: '', detail: '', badKey: false, done: false, cut: ''});
   paint(m);
   state();
   m.row.previousElementSibling.scrollIntoView({block: 'start'});
@@ -188,14 +234,14 @@ async function send(m) {
   };
   try {
     const r = await ask({
-      key: readKey(), model: options().model || MODEL, signal: stop.signal, system: system(await allPages(), m.mode),
+      ...use, signal: stop.signal, system: system(await allPages(), m.mode),
       turns: [...m.past, {role: 'user', text: question(m.me)}],
       onText(text) { m.text = text; frame ||= requestAnimationFrame(draw); },
     });
     Object.assign(m, {text: r.text, done: true, cut: r.cut ? '(Η απάντηση κόπηκε. Ρώτα κάτι πιο συγκεκριμένο.)' : ''});
   } catch (e) {
     if (e.name === 'AbortError') Object.assign(m, m.text ? {done: true, cut: '(Τη διέκοψες.)'} : {error: 'Διέκοψες την ερώτηση.'});
-    else if (e instanceof GeminiError) Object.assign(m, {error: e.message, detail: e.detail, badKey: e.key});
+    else if (e instanceof ProviderError) Object.assign(m, {error: e.message, detail: e.detail, badKey: e.key});
     else { console.error(e); Object.assign(m, {error: 'Κάτι πήγε στραβά. Δοκίμασε ξανά.', detail: e.message}); }
   }
   cancelAnimationFrame(frame);
@@ -223,4 +269,4 @@ for (const b of document.querySelectorAll('[data-mentor]')) b.onclick = () => st
 export function setup(a) { app = a; state(); }
 export const key = () => openKey();
 export const clear = reset;
-export const focus = () => { if (ready() && matchMedia('(min-width:821px)').matches) input.focus(); };
+export const focus = () => { if (current() && matchMedia('(min-width:821px)').matches) input.focus(); };

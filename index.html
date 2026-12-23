@@ -158,7 +158,7 @@
         <div class="ai-hello" id="mentor-setup" hidden>
           <img src="icons/mentor.svg" alt="" width="64" height="64">
           <h3>Γεια! Είμαι ο Μέντωρ-ΑΙ.</h3>
-          <p>Βοηθώ με τον κώδικά σου και με το μάθημα. Για να δουλέψω, χρειάζομαι ένα δικό σου κλειδί API για το Gemini της Google.</p>
+          <p>Βοηθώ με τον κώδικά σου και με το μάθημα. Για να δουλέψω, χρειάζομαι ένα δικό σου κλειδί API από πάροχο τεχνητής νοημοσύνης, π.χ. Gemini, Claude ή ChatGPT.</p>
           <button class="primary" data-act="mentor-key">Βάλε το κλειδί σου</button>
         </div>
         <div class="ai-hello" id="mentor-hello" hidden>
@@ -218,13 +218,18 @@
 <dialog id="mentor-key">
   <form method="dialog" autocomplete="off">
     <h2>Κλειδί για τον Μέντωρ-ΑΙ</h2>
-    <p>Οι ερωτήσεις πηγαίνουν στο <b>Gemini της Google</b> και η χρήση χρεώνεται στον δικό σου λογαριασμό. Το κλειδί το φτιάχνεις στο <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</p>
+    <p>Οι ερωτήσεις πηγαίνουν κατευθείαν στον πάροχο που διαλέγεις και η χρήση χρεώνεται στον δικό σου λογαριασμό.</p>
+    <label class="ai-field">Πάροχος <select name="provider"></select></label>
+    <label class="ai-field" id="mentor-url">Διεύθυνση <input name="url" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://openrouter.ai/api/v1"></label>
     <label class="ai-field">Κλειδί API <span class="share-row"><input type="password" name="key" spellcheck="false" autocomplete="off" placeholder="επικόλλησε εδώ το κλειδί σου"><button type="button" class="mini" id="mentor-show" title="Εμφάνιση ή απόκρυψη" aria-label="Εμφάνιση ή απόκρυψη του κλειδιού">👁</button></span></label>
-    <label class="ai-field">Μοντέλο (προαιρετικό) <input name="model" spellcheck="false" autocomplete="off"></label>
+    <p class="sub" id="mentor-page">Το κλειδί το φτιάχνεις εδώ: <a target="_blank" rel="noopener noreferrer"></a></p>
+    <label class="ai-field"><span id="mentor-model-label"></span> <input name="model" spellcheck="false" autocomplete="off"></label>
     <label class="check"><input type="checkbox" name="remember"> Να θυμάται το κλειδί αυτός ο browser</label>
     <p class="sub">Χωρίς αυτό, το κλειδί σβήνεται όταν κλείσεις την καρτέλα. Μην το επιλέγεις σε υπολογιστή που χρησιμοποιούν κι άλλοι, π.χ. στο εργαστήριο.</p>
-    <label class="check"><input type="checkbox" name="adult"> Είμαι 18 ετών και άνω</label>
-    <p class="sub">Το ζητούν οι <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">όροι της Google</a> για το Gemini API. Μαζί με κάθε ερώτηση στέλνονται στην Google ο κώδικας και τα μηνύματα λάθους. Το κλειδί δεν πηγαίνει πουθενά αλλού.</p>
+    <div id="mentor-adults"><label class="check"><input type="checkbox" name="adult"> Είμαι 18 ετών και άνω</label>
+      <p class="sub">Το ζητούν οι <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">όροι της Google</a> για το Gemini API.</p></div>
+    <p class="sub" id="mentor-terms">Ισχύουν οι όροι και τα όρια ηλικίας του παρόχου.</p>
+    <p class="sub">Μαζί με κάθε ερώτηση στέλνονται στον πάροχο ο κώδικας και τα μηνύματα λάθους. Το κλειδί δεν πηγαίνει πουθενά αλλού.</p>
     <p class="note error" id="mentor-key-error" role="alert"></p>
     <div class="actions"><button type="button" class="mini" id="mentor-remove">Αφαίρεση κλειδιού</button><i class="grow"></i><button type="button" class="mini" id="mentor-cancel">Άκυρο</button><button class="primary" value="save">Αποθήκευση</button></div>
   </form>
