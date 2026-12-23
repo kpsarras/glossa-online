@@ -59,6 +59,7 @@ python -m http.server 8000
 | `js/manual.js`, `data/manual.json` | Εγχειρίδιο (το κείμενο έρχεται από τα Windows) |
 | `js/print.js` | Παράθυρο εκτύπωσης και το φύλλο που τυπώνεται |
 | `js/mentor.js`, `js/mentor-prompt.js`, `js/providers.js`, `js/owl.js` | Μέντωρ-ΑΙ: συζήτηση και κλειδί · οδηγίες προς το μοντέλο · κλήση του παρόχου · η κίνηση της κουκουβάγιας |
+| `mentor.html`, `js/mentor-page.js`, `js/mentor-window.js`, `js/mentor-view.js` | Ο Μέντωρ-ΑΙ σε δικό του παράθυρο, η σύνδεσή του με τον επεξεργαστή και τα κοινά στοιχεία |
 | `js/share.js` | Link με τον κώδικα μέσα του, και τα προγράμματα που κρατιούνται όταν ανοίγει ένα |
 | `js/lab.js` | AlgoLab: βιβλιοθήκη και σύγκριση (οι αλγόριθμοι, `py/app/lab.py`, έρχονται από τα Windows) |
 | `sketch.html`, `js/sketch.js`, `js/sketch-model.js` | Πρόχειρο (τα εικονίδια, `data/sketch-icons.json`, έρχονται από τα Windows) |

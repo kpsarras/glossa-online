@@ -248,6 +248,10 @@ kbd, code { font:12.5px var(--mono); padding:1px 5px; border:1px solid var(--bor
 .ai-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; } .ai-foot .sub { font-size:11.5px; }
 #mentor-key { width:min(540px,calc(100vw - 24px)); } dialog label.ai-field { display:grid; justify-content:stretch; gap:4px; } .ai-field :is(input, select) { width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:7px; background:var(--input); } #mentor-key-error { padding:0; } #mentor-key-error:empty { display:none; } #mentor-key a { color:var(--accent-text); }
 
+.ai-gone { display:none !important; } .ai-away { margin:auto; padding:24px; display:grid; justify-items:center; gap:12px; text-align:center; color:var(--muted); }
+body.mentor-page { display:block; overflow:hidden; } .mentor-page > #panel-mentor { height:100dvh; background:var(--surface); } .mentor-page #mentor-chat, .mentor-page .ai-bottom { width:100%; max-width:860px; margin-inline:auto; } .mentor-page .ai-bottom { padding-bottom:12px; }
+.mentor-page > #message { position:fixed; left:50%; bottom:170px; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); padding:9px 16px; border-radius:10px; background:var(--text); color:var(--surface); box-shadow:0 4px 16px #0004; }
+
 /* ---------- κοινοποίηση με link ---------- */
 #linked { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 12px; background:var(--accent-soft); color:var(--accent-text); border-bottom:1px solid var(--border); font-size:13px; }
 #linked-text { overflow-wrap:anywhere; min-width:0; }

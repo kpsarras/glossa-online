@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Μέντωρ-ΑΙ</title>
+<link rel="icon" href="icons/mentor.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // σε δοκιμή: ανοίγει μόνο εκεί όπου ο Μέντωρ-ΑΙ έχει ήδη εμφανιστεί (js/app.js)
+  try { if (!JSON.parse(localStorage.getItem('glossa-online/trial'))) location.replace('./'); } catch { /* κλειστή αποθήκη */ }
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('glossa-online/settings') ?? '{}').theme ?? 'light'; }
+  catch { document.documentElement.dataset.theme = 'light'; }
+</script>
+</head>
+<body class="mentor-page">
+<main class="panel" id="panel-mentor"></main>
+<div id="message" role="status" hidden></div>
+<noscript>Ο Μέντωρ-ΑΙ χρειάζεται JavaScript.</noscript>
+<script type="module" src="js/mentor-page.js"></script>
+</body>
+</html>

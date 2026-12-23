@@ -10,6 +10,7 @@ import * as manual from './manual.js';
 import * as lab from './lab.js';
 import * as share from './share.js';
 import * as mentor from './mentor.js';
+import * as mentorWindow from './mentor-window.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -33,6 +34,7 @@ const TYPE_HINT = {'ΑΚΕΡΑΙΑ': 'ακέραιος', 'ΠΡΑΓΜΑΤΙΚΗ':
 
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
+  mentorWindow.theme(settings.theme);
   document.documentElement.style.setProperty('--code-size', settings.size + 'px');
   $('theme-icon').src = settings.theme === 'dark' ? 'icons/sun.svg' : 'icons/moon.svg';
   $('work').classList.toggle('no-palette', !settings.palette);
@@ -373,6 +375,11 @@ const actions = {
   },
   'mentor-key': mentor.key,
   'mentor-new': mentor.clear,
+  'mentor-window'() {
+    if (mentor.busy()) return toast('Περίμενε πρώτα να τελειώσει η απάντηση.');
+    if (!mentorWindow.open()) toast('Ο browser εμπόδισε το παράθυρο του Μέντωρ-ΑΙ. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
+  },
+  'mentor-back': mentorWindow.close,
   'lab-library': () => lab.openLibrary(),
   'lab-data': () => lab.newData(),
   'lab-compare': () => lab.openCompare(),
@@ -590,7 +597,9 @@ splitter('split-col', 'side', '--side', e => $('work').getBoundingClientRect().r
 splitter('split-row', 'console', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
 
 if (trial) for (const e of document.querySelectorAll('[data-trial]')) e.hidden = false;
-mentor.setup({store, console: ui.consoleText, toast});
+const mentorContext = () => ({code: ed.code(), console: ui.consoleText()});
+mentor.setup({store, context: async () => mentorContext(), pages: manual.allPages, toast, changed() {}});
+if (trial) mentorWindow.setup({context: mentorContext, dark: () => settings.theme === 'dark'});
 
 lab.setup({
   store,

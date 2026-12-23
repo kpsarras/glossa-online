@@ -2,7 +2,7 @@
 // Οι σελίδες έρχονται από το app/manual.py των Windows (data/manual.json, tools/sync_core.py), με την ίδια απλή σήμανση.
 import * as ed from './editor.js';
 import {L, normalize} from './language.js';
-import {el} from './panels.js';
+import {el, inline} from './dom.js';
 
 const $ = id => document.getElementById(id);
 const view = $('manual-view'), search = $('manual-search'), back = $('manual-back');
@@ -80,13 +80,6 @@ function show(id, highlight = '', wholeWord = false) {
   if (highlight) mark(article, normalize(highlight), wholeWord);
 }
 
-export function inline(parent, text) {
-  text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).forEach((t, i) => {
-    if (i % 2) parent.append(t[0] === '`' ? el('code', '', t.slice(1, -1)) : el('b', '', t.slice(2, -2)));
-    else if (t) parent.append(t);
-  });
-  return parent;
-}
 function render(text) {
   const out = [];
   let para = [], list = null, table = null;

@@ -1,7 +1,7 @@
-// Μέντωρ-ΑΙ: συζήτηση στη δεξιά στήλη, όπως στα Windows, με πάροχο και κλειδί που βάζει ο ίδιος ο χρήστης.
+// Μέντωρ-ΑΙ: συζήτηση στη δεξιά στήλη, όπως στα Windows, ή σε δικό του παράθυρο (mentor-page.js), με πάροχο και κλειδί που βάζει ο ίδιος ο χρήστης.
 import * as ed from './editor.js';
-import {el} from './panels.js';
-import {inline, allPages} from './manual.js';
+import {el, inline} from './dom.js';
+import {PANEL, KEY_DIALOG} from './mentor-view.js';
 import {system, question} from './mentor-prompt.js';
 import {owl, typed} from './owl.js';
 import {ask, customUrl, ProviderError, PROVIDERS} from './providers.js';
@@ -9,8 +9,10 @@ import {ask, customUrl, ProviderError, PROVIDERS} from './providers.js';
 const $ = id => document.getElementById(id);
 const KEY = 'glossa-online/mentor-key', MAX_CODE = 12000, HISTORY = 2;
 const LABELS = {error: '🐞 Τι φταίει;', hint: '💡 Υπόδειξη', explain: '🔍 Εξήγησε', ask: '💬 Ερώτηση'};
+$('panel-mentor').innerHTML = PANEL;
+document.body.insertAdjacentHTML('beforeend', KEY_DIALOG);
 const box = $('mentor-chat'), input = $('mentor-text'), form = $('mentor-key').querySelector('form');
-let app, talk = [], running = null;
+let app, talk = [], running = null, asking = false;
 
 // ================= κλειδιά =================
 // Ένα κλειδί για κάθε πάροχο, στη μνήμη της καρτέλας ή στον browser αν το ζητήσει ο χρήστης.
@@ -71,6 +73,9 @@ function openKey() {
   $('mentor-key').showModal();
   form.key.focus();
 }
+/** Τα κλειδιά για το άλλο παράθυρο: η μνήμη της καρτέλας δεν είναι κοινή. */
+export const keys = () => ({keys: readKeys(), remember: options().remember});
+export function takeKeys({keys, remember}) { writeKeys(keys, remember); state(); }
 form.provider.onchange = showProvider;
 form.key.oninput = () => { draft.keys[draft.provider] = form.key.value; };
 form.model.oninput = () => { draft.models[draft.provider] = form.model.value; };
@@ -87,6 +92,7 @@ form.onsubmit = e => {
   writeKeys({...readKeys(), [id]: key}, form.remember.checked);
   app.store.set('mentor', {provider: id, models: {...o.models, [id]: model}, url: form.url.value.trim(), remember: form.remember.checked, adult: form.adult.checked});
   state();
+  app.changed();
 };
 $('mentor-show').onclick = () => { form.key.type = form.key.type === 'password' ? 'text' : 'password'; };
 $('mentor-cancel').onclick = () => $('mentor-key').close();
@@ -95,6 +101,7 @@ $('mentor-remove').onclick = () => {
   writeKeys(rest, options().remember);
   $('mentor-key').close();
   state();
+  app.changed();
 };
 
 // ================= εμφάνιση =================
@@ -166,9 +173,9 @@ function bubble(m) {
   m.row = row;
   box.append(row);
 }
-function paint(m) {
+function paint(m, old = false) {
   m.row.classList.toggle('bad', !!m.error);
-  m.owl.mode(m.error ? 'sad' : m.done ? 'hop' : m.text ? 'write' : 'think');
+  m.owl.mode(m.error ? 'sad' : m.done ? old ? 'idle' : 'hop' : m.text ? 'write' : 'think');
   m.caption.textContent = `Μέντωρ-ΑΙ · ${LABELS[m.mode]} · ${m.model}`;
   if (m.error) {
     m.body.replaceChildren(el('p', '', '⚠ ' + m.error), ...(m.detail ? [el('p', 'sub', 'Αιτία: ' + m.detail)] : []));
@@ -193,23 +200,30 @@ function state() {
 
 // ================= ερώτηση =================
 /** Τα μηνύματα λάθους και προειδοποίησης της Οθόνης, χωρίς την υπόλοιπη έξοδο. */
-function errors() {
+function errors(screen) {
   const keep = [];
   let take = false;
-  for (const l of app.console().split('\n')) {
+  for (const l of screen.split('\n')) {
     if (/^\s*(✖|⚠|🧠|Λάθος|Σφάλμα)/.test(l)) take = true;
     else if (!l.startsWith('    ')) take = false;
     if (take && l.trim()) keep.push(l.trimEnd());
   }
   return keep.join('\n').slice(0, 1500);
 }
-function start(mode, text) {
-  if (running) return;
+async function start(mode, text) {
+  if (running || asking) return;
   if (!current()) return openKey();
-  const needs = mode !== 'ask', whole = needs || $('mentor-code').checked ? ed.code() : '';
+  const needs = mode !== 'ask';
+  let whole = '', screen = '';
+  if (needs || $('mentor-code').checked) {
+    asking = true;
+    const now = await app.context().finally(() => { asking = false; });
+    if (!now && needs) return app.toast('Η σελίδα με τον κώδικα δεν απαντά. Άνοιξε ξανά το Glossa++.');
+    if (now) ({code: whole, console: screen} = now);
+  }
   if (needs && !whole.trim()) return app.toast('Γράψε πρώτα κώδικα στον επεξεργαστή.');
   if (!needs && !text) return input.focus();
-  const me = {role: 'user', mode, text, code: whole.slice(0, MAX_CODE), cut: whole.length > MAX_CODE, console: whole.trim() ? errors() : ''};
+  const me = {role: 'user', mode, text, code: whole.slice(0, MAX_CODE), cut: whole.length > MAX_CODE, console: whole.trim() ? errors(screen) : ''};
   const answer = {role: 'model', mode, me, past: past()};
   $('mentor-setup').hidden = $('mentor-hello').hidden = true;
   for (const m of [me, answer]) { talk.push(m); bubble(m); }
@@ -240,7 +254,7 @@ async function send(m) {
   };
   try {
     const r = await ask({
-      ...use, signal: stop.signal, system: system(await allPages(), m.mode),
+      ...use, signal: stop.signal, system: system(await app.pages(), m.mode),
       turns: [...m.past, {role: 'user', text: question(m.me)}],
       onText(text) { m.text = text; frame ||= requestAnimationFrame(draw); },
     });
@@ -252,8 +266,9 @@ async function send(m) {
   }
   cancelAnimationFrame(frame);
   if (running === stop) running = null;
-  if (m.row.isConnected) { paint(m); if (m.row.offsetHeight < box.parentElement.clientHeight) m.row.scrollIntoView({block: 'nearest'}); }
+  if (talk.includes(m)) { paint(m); if (m.row.offsetHeight < box.parentElement.clientHeight) m.row.scrollIntoView({block: 'nearest'}); }
   state();
+  app.changed();
 }
 function reset() {
   running?.abort();
@@ -261,7 +276,30 @@ function reset() {
   talk = [];
   box.replaceChildren();
   state();
+  app.changed();
   input.focus();
+}
+
+// ================= η συζήτηση πηγαίνει στο άλλο παράθυρο και γυρίζει =================
+const KEEP = ['role', 'mode', 'text', 'code', 'cut', 'console', 'model', 'error', 'detail', 'badKey', 'done', 'past'];
+export const busy = () => !!running || asking;
+/** Η συζήτηση ως απλά δεδομένα. Μια απάντηση που γράφεται ακόμη κρατιέται ως εκεί που έφτασε. */
+export const snapshot = () => talk.map(m => {
+  const o = Object.fromEntries(KEEP.filter(k => m[k] !== undefined).map(k => [k, m[k]]));
+  return m.role === 'model' && !m.done && !m.error ? {...o, ...(m.text ? {done: true, cut: '(Η απάντηση διακόπηκε.)'} : {error: 'Η ερώτηση διακόπηκε.'})} : o;
+});
+export function restore(list) {
+  running?.abort();
+  running = null;
+  box.replaceChildren();
+  talk = list.map(m => ({...m}));
+  talk.forEach((m, i) => {
+    if (m.role === 'model') m.me = talk[i - 1];
+    bubble(m);
+    if (m.role === 'model') paint(m, true);
+  });
+  state();
+  box.parentElement.scrollTop = box.parentElement.scrollHeight;
 }
 
 // ================= χειρισμός =================
@@ -272,7 +310,7 @@ input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing)
 $('mentor-send').onclick = () => { if (running) running.abort(); else start('ask', input.value.trim()); };
 for (const b of document.querySelectorAll('[data-mentor]')) b.onclick = () => start(b.dataset.mentor, b.dataset.ask ?? input.value.trim());
 
-/** app: {store, console(), toast(κείμενο)} */
+/** app: {store, context() → {code, console} ή null, pages(), toast(κείμενο), changed()} */
 export function setup(a) { app = a; state(); }
 export const key = () => openKey();
 export const clear = reset;

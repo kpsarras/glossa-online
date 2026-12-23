@@ -139,7 +139,7 @@ export function owl(box, mode = 'idle') {
       if (o.mode === name) return;
       begin(o, name);
       // σε παλιό μήνυμα ησυχάζει λίγο μετά· αν ξαναζητηθεί απάντηση, ξυπνά
-      o.until = name === 'hop' ? o.since + 6000 : 0;
+      o.until = name === 'hop' || name === 'idle' ? o.since + 6000 : 0;
       watch.unobserve(box);
       watch.observe(box);
     },

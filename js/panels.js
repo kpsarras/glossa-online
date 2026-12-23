@@ -1,11 +1,8 @@
 // Οθόνη και δεξιά στήλη: μεταβλητές, πίνακας τιμών, οπτικοποίηση πινάκων.
+import {el} from './dom.js';
+
 const $ = id => document.getElementById(id);
-export function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
+export {el};
 
 // ================= Οθόνη =================
 const MAX_LINES = 3000, CARET = '▌';
