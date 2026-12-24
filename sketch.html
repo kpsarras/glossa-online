@@ -18,10 +18,9 @@
     <div class="group" id="tools" role="toolbar" aria-label="Εργαλεία"></div>
     <div class="group" id="swatches" role="group" aria-label="Χρώμα"></div>
     <label class="size" title="Το πάχος θυμάται χωριστά για κάθε εργαλείο">Πάχος <input id="size" type="range" min="1" max="12"></label>
-    <div class="group">
-      <button class="mini" data-do="zoom-out" title="Σμίκρυνση (Ctrl+-, ή Ctrl+ροδέλα)" aria-label="Σμίκρυνση">−</button>
-      <button class="mini" id="zoom" data-do="zoom-reset" title="Επαναφορά στο 100% και στην αρχή της σελίδας (Ctrl+0)">100%</button>
-      <button class="mini" data-do="zoom-in" title="Μεγέθυνση (Ctrl++, ή Ctrl+ροδέλα)" aria-label="Μεγέθυνση">+</button>
+    <div class="group" role="group" aria-label="Δείκτης">
+      <button data-pointer="crosshair" data-icon="cross" title="Δείκτης: σταυρουδάκι, όταν γράφεις ή σχεδιάζεις"></button>
+      <button data-pointer="default" data-icon="arrow_cursor" title="Δείκτης: βελάκι, όταν γράφεις ή σχεδιάζεις"></button>
     </div>
   </div>
   <div class="bar">
@@ -43,9 +42,14 @@
       <button data-do="own-colour" title="Δικό σου χρώμα φόντου" aria-label="Δικό σου χρώμα φόντου" aria-haspopup="true">🎨</button>
     </div>
     <div class="group">
+      <button class="mini" data-do="zoom-out" title="Σμίκρυνση (Ctrl+-, ή Ctrl+ροδέλα)" aria-label="Σμίκρυνση">−</button>
+      <button class="mini" id="zoom" data-do="zoom-reset" title="Επαναφορά στο 100% και στην αρχή της σελίδας (Ctrl+0)">100%</button>
+      <button class="mini" data-do="zoom-in" title="Μεγέθυνση (Ctrl++, ή Ctrl+ροδέλα)" aria-label="Μεγέθυνση">+</button>
+    </div>
+    <div class="group">
       <button data-do="table" data-icon="table" title="Πίνακας: μονοδιάστατος ή δισδιάστατος, με δείκτες (Alt+T)"></button>
       <button data-do="fullscreen" data-icon="fullscreen" title="Πλήρης οθόνη (F11), Esc για επιστροφή"></button>
-      <button data-do="save" data-icon="save" title="Αποθήκευση της σελίδας ως εικόνα PNG (Ctrl+S)"></button>
+      <button data-do="save-menu" data-icon="save" title="Αποθήκευση ως εικόνα ή PDF" aria-haspopup="true"></button>
     </div>
   </div>
 </header>
@@ -55,6 +59,12 @@
   <div id="bg-swatches"></div>
   <label>Άλλο χρώμα <input type="color" id="bg-colour" value="#ffffff"></label>
 </div>
+<div class="menu" id="save-menu" hidden>
+  <button data-do="save">Εικόνα PNG, αυτή η σελίδα <kbd>Ctrl+S</kbd></button>
+  <button data-do="pdf">PDF, αυτή η σελίδα</button>
+  <button data-do="pdf-all">PDF, όλες οι σελίδες</button>
+</div>
+<div id="selection-bar" role="toolbar" aria-label="Χρώματα της επιλογής" hidden></div>
 <canvas id="board" tabindex="0" aria-label="Σελίδα του Προχείρου"></canvas>
 
 <dialog id="text">

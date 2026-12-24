@@ -25,25 +25,30 @@ export const unite = rects => rects.length ? around(rects.flatMap(corners)) : nu
 export const turn = (c, deg) => new DOMMatrix().translateSelf(c.x, c.y).rotateSelf(deg).translateSelf(-c.x, -c.y);
 export const map = (m, p) => ({x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f});
 
-const measure = document.createElement('canvas').getContext('2d');
+const by = (m, h) => { const {a, b, c, d, e, f} = m.multiply(new DOMMatrix(h.m)); return {...h, m: [a, b, c, d, e, f]}; };
+const measure = document.createElement('canvas').getContext('2d'), layer = document.createElement('canvas').getContext('2d');
 
 export class Stroke {
-  /** pts: [[x, y, πίεση]…]· εικόνα: [πάνω αριστερά, κάτω δεξιά]. text: το κείμενο, ή για εικόνα το PNG σε base64. */
-  constructor(tool, color, width, pts, text = '', angle = 0) { Object.assign(this, {tool, color, width, pts, text, angle}); }
+  /** pts: [[x, y, πίεση]…]· εικόνα: [πάνω αριστερά, κάτω δεξιά]· περιοχή (area): πολύγωνα, με τον αριθμό τους στη θέση της πίεσης.
+      text: το κείμενο, ή για εικόνα το PNG σε base64. fill: χρώμα γεμίσματος σχήματος.
+      holes: ό,τι έσβησε η γόμα, [{m: πίνακας 2x3, r: ακτίνα, pts: [[x, y]…]}]. */
+  constructor(tool, color, width, pts, text = '', angle = 0, fill = '', holes = []) { Object.assign(this, {tool, color, width, pts, text, angle, fill, holes}); }
   static from(d) {
-    if (![...BOXED, 'pen', 'marker', 'line', 'arrow'].includes(d.tool) || !d.pts.length || !d.pts.flat().every(Number.isFinite)) throw new TypeError('άγνωστο αντικείμενο');
-    return new Stroke(d.tool, d.color, d.width, d.pts, d.text ?? '', d.angle ?? 0);
+    if (![...BOXED, 'pen', 'marker', 'line', 'arrow', 'area'].includes(d.tool) || !d.pts.length || !d.pts.flat().every(Number.isFinite)) throw new TypeError('άγνωστο αντικείμενο');
+    return new Stroke(d.tool, d.color, d.width, d.pts, d.text ?? '', d.angle ?? 0, d.fill ?? '', d.holes ?? []);
   }
   toJSON() {
     const r = (v, n) => Number(v.toFixed(n));
     return {tool: this.tool, color: this.color, width: r(this.width, 3), pts: this.pts.map(([x, y, p]) => [r(x, 1), r(y, 1), r(p, 2)]),
-      text: this.text, ...(this.angle && {angle: r(this.angle, 2)})};
+      text: this.text, ...(this.angle && {angle: r(this.angle, 2)}), ...(this.fill && {fill: this.fill}),
+      ...(this.holes.length && {holes: this.holes.map(h => ({m: h.m.map(v => r(v, 5)), r: r(h.r, 1), pts: h.pts.map(([x, y]) => [r(x, 1), r(y, 1)])}))})};
   }
-  copy() { const c = new Stroke(this.tool, this.color, this.width, this.pts, this.text, this.angle); c.img = this.img; return c; }
+  copy() { return Object.assign(new Stroke(), this); }
   /** Παίρνει πίσω τη μορφή του o (αρχή ενός συρσίματος). */
-  reset(o) { this.pts = o.pts; this.width = o.width; this.angle = o.angle; }
+  reset(o) { this.pts = o.pts; this.width = o.width; this.angle = o.angle; this.holes = o.holes; }
 
   get boxed() { return BOXED.includes(this.tool); }
+  get closed() { return BOX_SHAPES.includes(this.tool); }
   get first() { return {x: this.pts[0][0], y: this.pts[0][1]}; }
   get last() { const p = this.pts.at(-1); return {x: p[0], y: p[1]}; }
   get fontPx() { return 14 + this.width * 2.5; }
@@ -67,16 +72,20 @@ export class Stroke {
   }
   rotation() { return turn(centre(this.local()), this.angle); }
   bounds() {
-    const r = grow(this.local(), this.tool === 'image' ? 0 : this.tool === 'text' ? 4 : this.width * 2 + 4);
+    const r = grow(this.local(), this.tool === 'image' || this.tool === 'area' ? 0 : this.tool === 'text' ? 4 : this.width * 2.5 + 4);
     if (!this.angle) return r;
     const m = this.rotation();
     return around(corners(r).map(p => map(m, p)));
   }
 
-  move(dx, dy) { this.pts = this.pts.map(([x, y, p]) => [x + dx, y + dy, p]); }
-  through(m) { this.pts = this.pts.map(([x, y, p]) => { const q = map(m, {x, y}); return [q.x, q.y, p]; }); }
+  /** Τα σβησμένα ακολουθούν το αντικείμενο. */
+  follow(m) { if (this.holes.length) this.holes = this.holes.map(h => by(m, h)); }
+  shift(dx, dy) { this.pts = this.pts.map(([x, y, p]) => [x + dx, y + dy, p]); }
+  move(dx, dy) { this.shift(dx, dy); this.follow(new DOMMatrix().translateSelf(dx, dy)); }
+  through(m) { this.follow(m); this.pts = this.pts.map(([x, y, p]) => { const q = map(m, {x, y}); return [q.x, q.y, p]; }); }
   scaleFont(f) { this.width = max(-4, (this.fontPx * f - 14) / 2.5); }
   scale(o, f) {
+    this.follow(new DOMMatrix().translateSelf(o.x, o.y).scaleSelf(f).translateSelf(-o.x, -o.y));
     this.pts = this.pts.map(([x, y, p]) => [o.x + (x - o.x) * f, o.y + (y - o.y) * f, p]);
     if (this.tool === 'text') this.scaleFont(f);
     else if (this.tool !== 'image') this.width = min(40, max(.5, this.width * f));
@@ -84,7 +93,12 @@ export class Stroke {
   /** Μόνο πλάτος ή ύψος: m = η απεικόνιση, fx/fy στους άξονες πλαισίου στραμμένου κατά ang. Το πάχος δεν αλλάζει. */
   stretch(m, fx, fy, ang) {
     if (!this.boxed) return this.through(m);
-    const c = centre(this.local()), to = map(m, c);
+    const place = () => { const r = this.local(); return this.rotation().translateSelf(r.x, r.y).scaleSelf(max(r.w, 1), max(r.h, 1)); };
+    const c = centre(this.local()), to = map(m, c), was = place();
+    this.resize(to, c, fx, fy, ang);
+    this.follow(place().multiplySelf(was.invertSelf()));
+  }
+  resize(to, c, fx, fy, ang) {
     if (this.tool === 'text') {
       this.scaleFont(sqrt(fx * fy));
       const {w, h} = this.textSize();
@@ -99,22 +113,49 @@ export class Stroke {
     const m = turn(c, deg);
     if (!this.boxed) return this.through(m);
     const from = centre(this.local()), to = map(m, from);
-    this.move(to.x - from.x, to.y - from.y);
+    this.shift(to.x - from.x, to.y - from.y);
+    this.follow(m);
     this.angle = ((this.angle + deg) % 360 + 360) % 360;
   }
 
   // ---------- σχεδίαση ----------
-  /** dark: σκούρο φόντο· το μαύρο μελάνι φαίνεται λευκό (το χρώμα που αποθηκεύεται δεν αλλάζει). */
-  draw(g, {loaded, dark} = {}) {
+  /** dark: σκούρο φόντο· το μαύρο μελάνι φαίνεται λευκό (το χρώμα που αποθηκεύεται δεν αλλάζει). outline: χωρίς το γέμισμα. */
+  draw(g, look = {}) {
+    if (!this.holes.length) return this.ink(g, look);
+    // σβησμένα σημεία: το αντικείμενο σχεδιάζεται χωριστά, αφαιρούνται, και μπαίνει στη θέση του
+    const t = g.getTransform(), {ceil, floor} = Math, b = around(corners(this.bounds()).map(p => map(t, p)));
+    const x = max(0, floor(b.x) - 1), y = max(0, floor(b.y) - 1);
+    const w = min(g.canvas.width, ceil(b.x + b.w) + 1) - x, h = min(g.canvas.height, ceil(b.y + b.h) + 1) - y;
+    if (w <= 0 || h <= 0) return;
+    layer.canvas.width = w;
+    layer.canvas.height = h;
+    layer.setTransform(t.a, t.b, t.c, t.d, t.e - x, t.f - y);
+    this.ink(layer, look);
+    layer.globalCompositeOperation = 'destination-out';
+    layer.lineCap = layer.lineJoin = 'round';
+    for (const {m, r, pts} of this.holes) {
+      layer.save();
+      layer.transform(...m);
+      layer.lineWidth = 2 * r;
+      trace(layer, [...pts, pts.at(-1)].map(([x, y]) => ({x, y})));
+      layer.stroke();
+      layer.restore();
+    }
+    g.save();
+    g.resetTransform();
+    g.drawImage(layer.canvas, x, y);
+    g.restore();
+  }
+  ink(g, {loaded, dark, outline}) {
     g.save();
     if (this.angle && this.boxed) { const m = this.rotation(); g.transform(m.a, m.b, m.c, m.d, m.e, m.f); }
     g.strokeStyle = g.fillStyle = dark && this.color.toUpperCase() === INK ? CHALK : this.color;
     g.lineCap = g.lineJoin = 'round';
     g.lineWidth = this.width;
-    this.paint(g, loaded);
+    this.paint(g, loaded, !outline && this.fill);
     g.restore();
   }
-  paint(g, loaded) {
+  paint(g, loaded, fill) {
     const {tool, pts, width} = this, thick = p => width * (.4 + 1.2 * p);
     if (tool === 'marker') {
       g.globalAlpha = 110 / 255;
@@ -144,6 +185,9 @@ export class Stroke {
           g.stroke();
         }
       }
+    } else if (tool === 'area') {
+      this.path(g);
+      g.fill('evenodd');
     } else if (tool === 'image') {
       const img = this.image(loaded), r = this.local();
       if (img.complete && img.naturalWidth) g.drawImage(img, r.x, r.y, r.w, r.h);
@@ -165,19 +209,40 @@ export class Stroke {
         g.stroke();
       }
     } else {
-      const r = this.local();
-      if (tool === 'ellipse') { g.beginPath(); g.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, 2 * PI); }
-      else if (tool === 'rrect') { g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, min(r.w, r.h) * .22); }
-      else trace(g, polygon(tool, r), true);
+      this.path(g);
+      if (fill) { const ink = g.fillStyle; g.fillStyle = fill; g.fill(); g.fillStyle = ink; }
       g.stroke();
     }
+  }
+
+  /** Το περίγραμμα σχήματος, εικόνας ή περιοχής, χωρίς περιστροφή. */
+  path(g) {
+    const {tool} = this, r = this.local();
+    if (tool === 'area') {
+      g.beginPath();
+      this.pts.forEach(([x, y, n], i) => i && this.pts[i - 1][2] === n ? g.lineTo(x, y) : g.moveTo(x, y));
+    } else if (tool === 'ellipse') { g.beginPath(); g.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, 2 * PI); }
+    else if (tool === 'rrect') { g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, min(r.w, r.h) * .22); }
+    else trace(g, polygon(tool, r), true);
+  }
+  contains(p) {
+    if (this.angle) p = map(this.rotation().invertSelf(), p);
+    this.path(measure);
+    return measure.isPointInPath(p.x, p.y, 'evenodd');
+  }
+  /** Το εμβαδόν μέσα από το περίγραμμα ενός σχήματος. */
+  area() {
+    const r = this.local(), w = max(1, r.w - this.width), h = max(1, r.h - this.width);
+    if (this.tool === 'para') return h * (w - min(r.w * .25, r.h * .6));
+    return w * h * ({ellipse: PI / 4, tri: .5}[this.tool] ?? 1);
   }
 
   /** Αγγίζει το αντικείμενο ο κύκλος ακτίνας r στο p; */
   hits(p, r) {
     if (!inside(grow(this.bounds(), r), p)) return false;
+    if (this.tool === 'text' || this.tool === 'image') return inside(grow(this.local(), r), this.angle ? map(this.rotation().invertSelf(), p) : p);
+    if ((this.fill || this.tool === 'area') && this.contains(p)) return true;
     if (this.angle && this.boxed) p = map(this.rotation().invertSelf(), p);
-    if (this.tool === 'text' || this.tool === 'image') return inside(grow(this.local(), r), p);
     const tol = r + this.width * (this.tool === 'marker' ? 2.5 : .8);
     const near = (a, b) => {
       const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
@@ -196,6 +261,83 @@ export class Stroke {
     }
     return polygon(this.tool, box).some((a, i, all) => near(a, all[(i + 1) % all.length]));
   }
+
+  // ---------- γόμα ----------
+  /** Γραμμή χωρίς ό,τι πέφτει στον κύκλο (q, r): τα κομμάτια που μένουν, ή null αν δεν την αγγίζει. */
+  cut(q, r) {
+    if (!inside(grow(this.bounds(), r), q)) return null;
+    const {tool, pts, width} = this, reach = p => r + (tool === 'pen' ? width * (.4 + 1.2 * p) : width) / 2;
+    if (pts.length === 1) return hypot(pts[0][0] - q.x, pts[0][1] - q.y) <= reach(pts[0][2]) ? [] : null;
+    const pieces = [];
+    let piece = [pts[0]], touched = false;
+    const close = () => { if (piece.length > 1) pieces.push(piece); piece = []; };
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], [dx, dy] = [b[0] - a[0], b[1] - a[1]], [x, y] = [a[0] - q.x, a[1] - q.y];
+      const A = dx * dx + dy * dy, B = x * dx + y * dy, D = B * B - A * (x * x + y * y - reach((a[2] + b[2]) / 2) ** 2);
+      const from = (-B - sqrt(D)) / A, to = (-B + sqrt(D)) / A, at = t => a.map((v, k) => v + (b[k] - v) * t);
+      if (!(D > 0 && A > 0 && to > 0 && from < 1)) { if (!piece.length) piece.push(a); piece.push(b); continue; }
+      touched = true;
+      if (from > 0) { if (!piece.length) piece.push(a); piece.push(at(from)); } else piece.pop();
+      close();
+      if (to < 1) piece = [at(to), b];
+    }
+    if (!touched) return null;
+    const tip = piece.length > 1;                              // έμεινε το τέλος: εκεί είναι η μύτη του βέλους
+    close();
+    const long = p => p.reduce((sum, v, i) => i ? sum + hypot(v[0] - p[i - 1][0], v[1] - p[i - 1][1]) : 0, 0);
+    return pieces.flatMap((p, i) => {
+      const head = tool === 'arrow' && tip && i === pieces.length - 1, c = this.copy();
+      if (long(p) < (head ? 10 + width * 3 : 1)) return [];
+      c.pts = p;
+      if (tool === 'arrow' && !head) c.tool = 'line';
+      return [c];
+    });
+  }
+  /** Έμεινε κάτι ορατό μετά τη γόμα; */
+  get visible() {
+    const b = grow(this.bounds(), 2), k = min(1, 500 / max(b.w, b.h)), c = document.createElement('canvas');
+    c.width = max(1, b.w * k);
+    c.height = max(1, b.h * k);
+    const g = c.getContext('2d');
+    g.setTransform(k, 0, 0, k, -b.x * k, -b.y * k);
+    this.draw(g);
+    return g.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 40);
+  }
+}
+
+/** Μία κίνηση της γόμας. Οι λεπτές γραμμές κόβονται σε κομμάτια· στα υπόλοιπα μένει μια τρύπα που τα ακολουθεί. */
+export class Eraser {
+  constructor(r) { this.r = r; this.step = 0; this.open = new Map(); }        // open: αντίγραφο -> η τρύπα που συνεχίζεται
+  /** Από την προηγούμενη θέση ως το p· οι γραμμές που μένουν, ή οι ίδιες αν δεν άγγιξε τίποτα. */
+  to(p, strokes) {
+    const a = this.at ?? p, n = max(1, Math.ceil(hypot(p.x - a.x, p.y - a.y) / (this.r / 3)));
+    for (let i = 1; i <= n; i++) strokes = this.dab({x: a.x + (p.x - a.x) * i / n, y: a.y + (p.y - a.y) * i / n}, strokes);
+    this.at = p;
+    return strokes;
+  }
+  dab(q, strokes) {
+    this.step++;
+    let touched = false;
+    const out = strokes.flatMap(s => {
+      if (['pen', 'line', 'arrow'].includes(s.tool)) {
+        const pieces = s.cut(q, this.r);
+        touched ||= !!pieces;
+        return pieces ?? [s];
+      }
+      if (!s.hits(q, this.r)) return [s];
+      touched = true;
+      if (!this.open.has(s)) { s = s.copy(); s.holes = [...s.holes]; this.open.set(s, {step: -1}); }
+      const o = this.open.get(s);
+      if (o.step !== this.step - 1) s.holes.push(o.hole = {m: [1, 0, 0, 1, 0, 0], r: this.r, pts: []});
+      const last = o.hole.pts.at(-1);
+      if (!last || hypot(last[0] - q.x, last[1] - q.y) >= this.r / 5) o.hole.pts.push([q.x, q.y]);
+      o.step = this.step;
+      return [s];
+    });
+    return touched ? out : strokes;
+  }
+  /** Στο τέλος: φεύγουν όσα σβήστηκαν ολόκληρα. */
+  end(strokes) { return strokes.filter(s => !this.open.has(s) || s.visible); }
 }
 
 function trace(g, points, close = false) {

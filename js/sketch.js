@@ -1,6 +1,8 @@
 // Το Πρόχειρο: σημειώσεις με γραφίδα, δάχτυλο ή ποντίκι, σε δικό του παράθυρο. Όπως το app/sketch.py των Windows.
-import {BG_VERSION, CHALK, INK, SHAPES, Stroke, angleOf, angleParts, centre, drawBackground, drawProtractor, grow, inside, isDark, map, readNotes,
+import {BG_VERSION, CHALK, Eraser, INK, SHAPES, Stroke, angleOf, angleParts, centre, drawBackground, drawProtractor, grow, inside, isDark, map, readNotes,
   rectOf, snap, tableParts, turn, unite} from './sketch-model.js';
+import {filled} from './sketch-fill.js';
+import {A4, pdf} from './pdf.js';
 import {download} from './download.js';
 
 const $ = id => document.getElementById(id);
@@ -8,7 +10,8 @@ const TOOLS = [
   ['select', 'Επιλογή', 'V', 'κλικ σε αντικείμενο ή πλαίσιο γύρω από πολλά. Λαβές για μέγεθος, πλάτος, ύψος και περιστροφή. Delete σβήνει, Ctrl+C αντιγράφει'],
   ['pen', 'Πένα', 'P', 'ελεύθερο γράψιμο, με γραφίδα ανάλογα με την πίεση'],
   ['marker', 'Μαρκαδόρος', 'M', 'ημιδιάφανη υπογράμμιση'],
-  ['eraser', 'Γόμα', 'E', 'σβήνει ολόκληρες γραμμές που αγγίζει'],
+  ['eraser', 'Γόμα', 'E', 'σβήνει μόνο όπου ακουμπά· για ολόκληρο αντικείμενο, επίλεξέ το και πάτα Delete'],
+  ['fill', 'Γέμισμα', 'F', 'κλικ μέσα σε σχήμα, κελί πίνακα ή κλειστή γραμμή, για να γεμίσει με το χρώμα'],
   ['line', 'Χάρακας', 'L', 'ευθεία γραμμή (Shift: ανά 15°)'],
   ['angle', 'Μοιρογνωμόνιο', 'G', 'πάτα στην κορυφή και σύρε· η γωνία μετριέται από την οριζόντια (Shift: ανά 15°)'],
   ['arrow', 'Βέλος', 'A', 'Shift: ανά 15°'],
@@ -24,13 +27,22 @@ const COLORS = [INK, '#1D4ED8', '#DC2626', '#15803D', '#EA580C', '#7C3AED'];
 const MARKER_COLORS = ['#FDE047', '#86EFAC', '#F9A8D4', '#93C5FD', '#FDBA74', '#C4B5FD'];
 const BACKGROUNDS = ['Λευκό - κενό', 'Λευκό - γραμμές', 'Λευκό - τετραγωνάκια', 'Πράσινο - κενό', 'Πράσινο - γραμμές', 'Πράσινο - τετραγωνάκια'];
 const BG_SWATCHES = ['#FFFFFF', '#FFFBEB', '#F0F9FF', '#F5F3FF', '#1F3A2E', '#1E293B', '#111827'];
+const PALETTES = {ink: COLORS, marker: MARKER_COLORS, fill: MARKER_COLORS};
+// όσα εικονίδια δεν υπάρχουν στα Windows
+const ICONS = {
+  fill: '<path d="M4 12.5 L11.5 5 L18.5 12 L11 19.5 a1.6 1.6 0 0 1 -2.2 0 L4 14.7 a1.6 1.6 0 0 1 0 -2.2 Z" fill="#FDE68A" stroke="#B45309" stroke-width="1.3"/><path d="M11.5 5 L9 2.5" stroke="currentColor" stroke-width="1.5"/><path d="M20.6 15 c1.2 1.8 1.8 2.8 1.8 3.7 a1.8 1.8 0 0 1 -3.6 0 c0 -.9 .6 -1.9 1.8 -3.7 Z" fill="#3B82F6"/>',
+  cross: '<path d="M12 4 V20 M4 12 H20" stroke="currentColor" stroke-width="1.8"/>',
+  arrow_cursor: '<path d="M7 3.5 V18 L10.6 14.6 L13 20 L15.4 19 L13 13.7 H18 Z" fill="currentColor" stroke="currentColor" stroke-width="1"/>',
+};
 const BLUE = '#2563EB', HANDLE = 14;
-const CURSORS = {select: 'default', text: 'text', hand: 'grab'};
+const CURSORS = {select: 'default', text: 'text', hand: 'grab'};          // στα υπόλοιπα, ό,τι διάλεξε ο χρήστης
 
 // ================= κατάσταση =================
 const canvas = $('board'), g = canvas.getContext('2d');
 let notes = readNotes({}), undo = [], redo = [];               // αναίρεση: [σελίδα, τα αντικείμενά της πριν]
-let tool = 'pen', color = COLORS[0], markerColor = MARKER_COLORS[0];
+let tool = 'pen', pointer = stored('sketch-pointer') === 'default' ? 'default' : 'crosshair';
+const colors = {ink: COLORS[0], marker: MARKER_COLORS[0], fill: MARKER_COLORS[3]};
+const paletteOf = name => name === 'marker' || name === 'fill' ? name : 'ink';
 let zoom = 1, offset = {x: 0, y: 0};
 let selection = [], groupFrame = null;                         // πλαίσιο ομάδας που περιστράφηκε: {of: selection, r, ang}
 let action = null, hover = null, cache = null, penSeen = false;
@@ -148,6 +160,7 @@ function paint() {
     } else action.stroke.draw(g, look);
   }
   if (selection.length) paintFrame(frame());
+  placeSelectionBar();
   g.lineWidth = 1 / zoom;
   g.setLineDash([4 / zoom, 3 / zoom]);
   if (action?.band) {
@@ -271,11 +284,12 @@ function cancel() {
 }
 
 function press(p, pr, shift, tail, touch) {
-  if (tail || tool === 'eraser') { action = {erase: true, before: page().strokes}; hover = p; drag(p, pr, shift); return; }
+  if (tail || tool === 'eraser') { action = {erase: new Eraser(eraserRadius()), before: page().strokes}; hover = p; drag(p, pr, shift); return; }
   if (tool === 'select') return pressSelect(p, shift, touch);
   if (tool === 'text') { action = {text: p}; return; }          // το παράθυρο ανοίγει αφού σηκωθεί η γραφίδα
+  if (tool === 'fill') { action = {fill: p}; return; }
   const at = [p.x, p.y, pr];
-  action = {stroke: new Stroke(tool, tool === 'marker' ? markerColor : color, penWidth(), SHAPES.includes(tool) || tool === 'angle' ? [at, at] : [at])};
+  action = {stroke: new Stroke(tool, colors[paletteOf(tool)], penWidth(), SHAPES.includes(tool) || tool === 'angle' ? [at, at] : [at])};
   repaint();
 }
 function drag(p, pr, shift) {
@@ -283,8 +297,8 @@ function drag(p, pr, shift) {
   const s = action.stroke;
   if (action.mode) dragSelect(p, shift);
   else if (action.erase) {
-    const keep = page().strokes.filter(x => !x.hits(p, eraserRadius()));
-    if (keep.length !== page().strokes.length) { page().strokes = keep; repaint(true); }
+    const keep = action.erase.to(p, page().strokes);
+    if (keep !== page().strokes) { page().strokes = keep; repaint(true); }
   } else if (s && SHAPES.includes(s.tool)) {
     const b = shift ? snap(s.first, p, s.tool) : p;
     s.pts[1] = [b.x, b.y, pr];
@@ -305,8 +319,11 @@ function release() {
     return;
   }
   action = null;
-  if (a.erase && page().strokes !== a.before) commit(page().strokes, a.before);
-  else if (a.text) editText(a.text);
+  if (a.erase && page().strokes !== a.before) commit(a.erase.end(page().strokes), a.before);
+  else if (a.fill) {
+    const next = filled(page().strokes, a.fill, colors.fill);
+    if (next) commit(next); else say('Η περιοχή δεν είναι κλειστή. Κλείσε το περίγραμμα και ξαναδοκίμασε.');
+  } else if (a.text) editText(a.text);
   else if (a.mode === 'band') {
     const near = grow(a.band, 30);
     const found = page().strokes.filter(x => { const b = x.bounds(); return inside(a.band, centre(b)) && inside(near, b) && inside(near, {x: b.x + b.w, y: b.y + b.h}); });
@@ -383,7 +400,7 @@ function cursorAt(p) {
   if (what === 'sx' || what === 'sy') { const side = frame().ang % 180; return (what === 'sy') !== (side > 45 && side < 135) ? 'ns-resize' : 'ew-resize'; }
   return what === 'inside' || pick(p) ? 'move' : 'default';
 }
-const resetCursor = () => { canvas.style.cursor = CURSORS[tool] ?? 'crosshair'; };
+const resetCursor = () => { canvas.style.cursor = CURSORS[tool] ?? pointer; };
 
 function removeSelected() {
   if (selection.length) commit(page().strokes.filter(s => !selection.includes(s)));
@@ -423,7 +440,7 @@ async function editText(p) {
   field.setSelectionRange(field.value.length, field.value.length);
   if (!await answer || field.value === (old?.text ?? '')) return;
   const text = field.value, blank = !text.trim();
-  if (!old) { if (!blank) commit([...page().strokes, new Stroke('text', color, penWidth(), [[p.x, p.y, .5]], text)]); return; }
+  if (!old) { if (!blank) commit([...page().strokes, new Stroke('text', colors.ink, penWidth(), [[p.x, p.y, .5]], text)]); return; }
   const next = new Stroke('text', old.color, old.width, old.pts, text, old.angle);
   commit(page().strokes.flatMap(s => s !== old ? [s] : blank ? [] : [next]));
 }
@@ -434,29 +451,44 @@ form.onchange();
 async function askTable() {
   if (!await ask($('table'))) return;
   addSelected(tableParts(centre(view()), {rows: form.kind.value === '1' ? 0 : Number(form.rows.value), cols: Number(form.cols.value),
-    name: form.elements.name.value.trim(), indices: form.indices.checked, vertical: !!form.vertical.value}, color));
+    name: form.elements.name.value.trim(), indices: form.indices.checked, vertical: !!form.vertical.value}, colors.ink));
 }
 
 // ================= εικόνες, αντιγραφή, επικόλληση =================
-function drawing(r, background, strokes) {
+function drawing(r, background, strokes, k = 1) {
   const c = document.createElement('canvas');
-  c.width = Math.ceil(r.w);
-  c.height = Math.ceil(r.h);
+  c.width = Math.ceil(r.w * k);
+  c.height = Math.ceil(r.h * k);
   const x = c.getContext('2d');
-  x.translate(-r.x, -r.y);
+  x.setTransform(k, 0, 0, k, -r.x * k, -r.y * k);
   if (background) drawBackground(x, r, notes.background, notes.own, 1);
   for (const s of strokes) s.draw(x, {dark: background && dark()});
   return c;
 }
-const blobOf = c => new Promise((resolve, reject) => c.toBlob(b => b ? resolve(b) : reject(new Error('η εικόνα είναι πολύ μεγάλη')), 'image/png'));
+const blobOf = (c, type = 'image/png') => new Promise((resolve, reject) => c.toBlob(b => b ? resolve(b) : reject(new Error('η εικόνα είναι πολύ μεγάλη')), type, .95));
 const loaded = strokes => Promise.all(strokes.filter(s => s.tool === 'image').map(s => s.image().decode().catch(() => {})));
 
+/** Όλη η σελίδα: ό,τι φαίνεται τώρα, και ό,τι δεν φαίνεται. */
+const extent = strokes => unite([{x: 0, y: 0, w: canvas.clientWidth, h: canvas.clientHeight}, ...strokes.map(s => grow(s.bounds(), 20))]);
+const numbered = () => notes.pages.length > 1 ? `Πρόχειρο ${notes.page + 1}` : 'Πρόχειρο';
 async function savePage() {
-  await loaded(page().strokes);
-  const all = page().strokes.map(s => grow(s.bounds(), 20));          // όλη η σελίδα, και ό,τι δεν φαίνεται τώρα
-  const r = unite([{x: 0, y: 0, w: canvas.clientWidth, h: canvas.clientHeight}, ...all]);
-  download(await blobOf(drawing(r, true, page().strokes)), notes.pages.length > 1 ? `Πρόχειρο ${notes.page + 1}.png` : 'Πρόχειρο.png');
+  const {strokes} = page(), name = numbered();
+  await loaded(strokes);
+  download(await blobOf(drawing(extent(strokes), true, strokes)), name + '.png');
   say('Η σελίδα κατέβηκε ως εικόνα στις Λήψεις.');
+}
+/** Κάθε σελίδα σε ένα φύλλο Α4, όρθιο ή πλαγιαστό· το φόντο συνεχίζει ώστε να γεμίσει το φύλλο. */
+async function savePdf(pages, name) {
+  const sheets = [];
+  for (const {strokes} of pages) {
+    await loaded(strokes);
+    const r = extent(strokes), ratio = r.w > r.h ? A4.long / A4.short : A4.short / A4.long;
+    if (r.w / r.h > ratio) r.h = r.w / ratio; else r.w = r.h * ratio;
+    const c = drawing(r, true, strokes, Math.min(2, Math.sqrt(12e6 / (r.w * r.h))));
+    sheets.push({jpeg: await blobOf(c, 'image/jpeg'), w: c.width, h: c.height});
+  }
+  download(await pdf(sheets), name + '.pdf');
+  say(sheets.length > 1 ? `Κατέβηκε PDF με ${sheets.length} σελίδες στις Λήψεις.` : 'Η σελίδα κατέβηκε ως PDF στις Λήψεις.');
 }
 
 /* Ο browser δεν αφήνει δική μας μορφή στο πρόχειρο του συστήματος. Εκεί πάει η εικόνα (για Word, PowerPoint) και εδώ κρατάμε
@@ -503,7 +535,7 @@ async function pasteImage(blob) {
 }
 function pasteText(text) {
   const at = pastePoint();
-  addSelected([new Stroke('text', color, tool === 'select' ? widths.pen : penWidth(), [[at.x, at.y, .5]], text.replace(/\r\n?/g, '\n').trimEnd())]);
+  addSelected([new Stroke('text', colors.ink, tool === 'select' ? widths.pen : penWidth(), [[at.x, at.y, .5]], text.replace(/\r\n?/g, '\n').trimEnd())]);
 }
 addEventListener('paste', e => {
   if (document.querySelector('dialog[open]')) return;
@@ -549,24 +581,73 @@ $('size').oninput = () => {
   widths[tool] = penWidth();
   store('sketch-widths', widths);
 };
+const shown = c => c === INK && dark() ? CHALK : c;
 function refreshSwatches() {
-  const marker = tool === 'marker', now = marker ? markerColor : color;
+  const kind = paletteOf(tool), now = colors[kind];
   [...$('swatches').querySelectorAll('.swatch')].forEach((b, i) => {
-    const c = (marker ? MARKER_COLORS : COLORS)[i];
+    const c = PALETTES[kind][i];
     b.dataset.color = c;
-    b.style.setProperty('--swatch', c === INK && dark() ? CHALK : c);
+    b.style.setProperty('--swatch', shown(c));
     b.setAttribute('aria-pressed', c.toLowerCase() === now.toLowerCase());
   });
   $('colour').value = now;
 }
 function setColor(c) {
-  if (tool === 'marker') markerColor = c;
-  else {
-    color = c;
-    if (tool === 'select' && selection.some(s => s.tool !== 'image')) changeSelected(all => { for (const s of all) if (s.tool !== 'image') s.color = c; });
-    if (tool === 'eraser') setTool('pen');
-  }
+  colors[paletteOf(tool)] = c;
+  if (tool === 'select') recolour(c);
+  if (tool === 'eraser') setTool('pen');
   refreshSwatches();
+}
+function recolour(c) {
+  if (selection.some(s => s.tool !== 'image')) changeSelected(all => { for (const s of all) if (s.tool !== 'image') s.color = c; });
+}
+const refill = c => changeSelected(all => { for (const s of all) if (s.closed) s.fill = c; });
+
+/** Τα χρώματα δίπλα στην επιλογή: γραμμή ή κείμενο, και γέμισμα για τα σχήματα. */
+let barOf = null;
+function placeSelectionBar() {
+  const bar = $('selection-bar'), items = selection.filter(s => s.tool !== 'image');
+  bar.hidden = !items.length || !!action;
+  if (bar.hidden) { barOf = null; return; }
+  if (barOf !== selection) { barOf = selection; fillSelectionBar(items); }
+  const f = frame(), m = turned(f), {x, y, w, h} = f.r;
+  const at = [[x, y], [x + w, y], [x, y + h], [x + w, y + h], [x + w / 2, y - 40 / zoom]].map(([X, Y]) => map(m, {x: X, y: Y}));
+  const xs = at.map(p => p.x * zoom + offset.x), ys = at.map(p => p.y * zoom + offset.y), low = Math.max(...ys) + 14, high = Math.min(...ys) - bar.offsetHeight - 8;
+  const top = low + bar.offsetHeight < canvas.clientHeight ? low : high > 0 ? high : canvas.clientHeight - bar.offsetHeight - 8;
+  bar.style.top = canvas.offsetTop + Math.max(8, top) + 'px';
+  bar.style.left = Math.max(8, Math.min((Math.min(...xs) + Math.max(...xs) - bar.offsetWidth) / 2, innerWidth - bar.offsetWidth - 8)) + 'px';
+}
+function fillSelectionBar(items) {
+  const shapes = items.filter(s => s.closed), same = values => values.every(v => v === values[0]) ? values[0].toLowerCase() : null;
+  const pale = items.every(s => s.tool === 'marker' || s.tool === 'area');
+  const row = (label, palette, now, change, none) => {
+    const box = document.createElement('div'), title = document.createElement('span');
+    title.textContent = label;
+    box.append(title);
+    for (const c of none ? ['', ...palette] : palette) {
+      const b = document.createElement('button');
+      b.className = 'swatch' + (c ? '' : ' none');
+      b.title = c ? `${label}: ${c}` : 'Χωρίς γέμισμα';
+      b.setAttribute('aria-label', b.title);
+      if (c) b.style.setProperty('--swatch', none ? c : shown(c));
+      b.setAttribute('aria-pressed', c.toLowerCase() === now);
+      b.onclick = () => change(c);
+      box.append(b);
+    }
+    const other = Object.assign(document.createElement('input'), {type: 'color', title: label + ': άλλο χρώμα', value: now || palette[0]});
+    other.setAttribute('aria-label', other.title);
+    other.onchange = () => change(other.value);
+    box.append(other);
+    return box;
+  };
+  $('selection-bar').replaceChildren(row('Χρώμα', pale ? MARKER_COLORS : COLORS, same(items.map(s => s.color)), recolour));
+  if (shapes.length) $('selection-bar').append(row('Γέμισμα', MARKER_COLORS, same(shapes.map(s => s.fill)), refill, true));
+}
+function setPointer(kind) {
+  pointer = kind;
+  store('sketch-pointer', kind);
+  for (const b of document.querySelectorAll('[data-pointer]')) b.setAttribute('aria-pressed', b.dataset.pointer === kind);
+  resetCursor();
 }
 function setBackground(index, own) {
   notes.background = index;
@@ -574,7 +655,14 @@ function setBackground(index, own) {
   closeMenu();
   changed();
 }
-const closeMenu = () => { $('bg-menu').hidden = true; };
+const closeMenu = () => { $('bg-menu').hidden = $('save-menu').hidden = true; };
+function openMenu(m, button) {
+  const r = button.getBoundingClientRect(), open = m.hidden;
+  closeMenu();
+  m.hidden = !open;
+  m.style.top = r.bottom + 4 + 'px';
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+}
 
 // ================= σελίδες =================
 function goPage(d) {
@@ -616,15 +704,16 @@ const actions = {
   'zoom-in': () => setZoom(zoom * 1.2),
   'zoom-out': () => setZoom(zoom / 1.2),
   'zoom-reset'() { offset = {x: 0, y: 0}; setZoom(1, {x: 0, y: 0}); },
-  'own-colour'() {
-    const m = $('bg-menu'), r = document.querySelector('[data-do=own-colour]').getBoundingClientRect();
-    m.hidden = !m.hidden;
-    m.style.top = r.bottom + 4 + 'px';
-    m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  'own-colour': () => openMenu($('bg-menu'), document.querySelector('[data-do=own-colour]')),
+  'save-menu'() {
+    document.querySelector('[data-do="pdf-all"]').hidden = notes.pages.length < 2;
+    openMenu($('save-menu'), document.querySelector('[data-do=save-menu]'));
   },
   table: askTable,
   fullscreen: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
-  save: savePage,
+  save: () => { closeMenu(); return savePage(); },
+  pdf: () => { closeMenu(); return savePdf([page()], numbered()); },
+  'pdf-all': () => { closeMenu(); return savePdf(notes.pages, 'Πρόχειρο'); },
   delete: removeSelected,
   copy: copySelected,
   all() { setTool('select'); select([...page().strokes]); },
@@ -651,11 +740,12 @@ addEventListener('keydown', e => {
   else if (KEYS[key]) { e.preventDefault(); act(KEYS[key]); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-do], [data-tool], [data-color], [data-own]');
-  if (!e.target.closest('#bg-menu, [data-do=own-colour]')) closeMenu();
+  const b = e.target.closest('[data-do], [data-tool], [data-color], [data-own], [data-pointer]');
+  if (!e.target.closest('.menu, [data-do=own-colour], [data-do=save-menu]')) closeMenu();
   if (!b) return;
   if (b.dataset.do) act(b.dataset.do);
   else if (b.dataset.tool) setTool(b.dataset.tool);
+  else if (b.dataset.pointer) setPointer(b.dataset.pointer);
   else if (b.dataset.color) setColor(b.dataset.color);
   else setBackground(notes.background, b.dataset.own);
 });
@@ -700,7 +790,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveN
 addEventListener('storage', e => { if (e.key === 'glossa-online/settings') document.documentElement.dataset.theme = stored('settings')?.theme ?? 'light'; });
 
 // ================= εκκίνηση =================
-const icons = await (await fetch('data/sketch-icons.json')).json();
+const icons = {...await (await fetch('data/sketch-icons.json')).json(), ...ICONS};
 const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 for (const [id, label, key, tip] of TOOLS) {
   const b = document.createElement('button');
@@ -732,6 +822,7 @@ for (const c of BG_SWATCHES) {
 $('bg-colour').onchange = () => setBackground(notes.background, $('bg-colour').value);
 document.querySelector('[data-do=fullscreen]').hidden = !document.fullscreenEnabled;
 new ResizeObserver(() => repaint(true)).observe(canvas);
+setPointer(pointer);
 setTool('pen');
 refreshButtons();
 try { await loadNotes(); } catch (e) { console.error(e); say('Οι παλιές σημειώσεις δεν διαβάστηκαν.'); }
