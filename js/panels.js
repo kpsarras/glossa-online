@@ -1,5 +1,6 @@
 // Οθόνη και δεξιά στήλη: μεταβλητές, πίνακας τιμών, οπτικοποίηση πινάκων.
 import {el} from './dom.js';
+import {drawArrays, traceView} from './watch.js';
 
 const $ = id => document.getElementById(id);
 export {el};
@@ -52,30 +53,36 @@ export function endWait(text) {
 }
 
 // ================= δεδομένα από τον διερμηνευτή =================
-let trace, view = {}, lastVars = new Map(), dirty = false, traceStale = true;
+const onlyChanges = $('only-changes'), direction = $('arrays-direction'), bars = $('arrays-bars');
+const trace = traceView($('trace'), onlyChanges);
+let view = {}, lastVars = new Map(), dirty = false, listener = () => {};
+onlyChanges.onchange = () => { trace.redraw(); refresh(); };
+direction.onchange = bars.onchange = refresh;
+/** Ό,τι έρχεται από τον διερμηνευτή πηγαίνει και στα παράθυρα (watch-window.js): f('reset') ή f('update', δεδομένα). */
+export function onData(f) { listener = f; }
+/** Όλα όσα χρειάζεται ένα παράθυρο που μόλις άνοιξε. */
+export const snapshot = () => ({trace: trace.all(), arrays: view.arrays, options: {only: onlyChanges.checked, direction: direction.value, bars: bars.checked}});
 export function resetPanels(message) {
-  trace = {columns: [], rows: [], truncated: 0};
+  trace.reset();
   view = {message};
   lastVars = new Map();
-  traceStale = true;
-  $('trace').replaceChildren();
   refresh();
+  listener('reset');
 }
 export function update(data) {
-  if (data.trace) {
-    if (data.trace.columns.length !== trace.columns.length) traceStale = true;
-    trace.columns = data.trace.columns;
-    trace.truncated = data.trace.truncated;
-    trace.rows.push(...data.trace.rows);
-  }
+  if (data.trace) trace.update(data.trace);
   if (data.vars) view = data;
   refresh();
+  listener('update', data);
 }
 export function refresh() {
   if (dirty) return;
   dirty = true;
   requestAnimationFrame(() => { dirty = false; renderVars(); renderTrace(); renderArrays(); });
 }
+function renderTrace() { if (!$('panel-trace').hidden) trace.render(); }
+function renderArrays() { if (!$('panel-arrays').hidden) drawArrays($('arrays'), view.arrays, direction.value === 'v', bars.checked); }
+export const traceTable = trace.table, copyTrace = trace.copy;
 
 const empty = text => el('p', 'empty', text);
 
@@ -104,107 +111,4 @@ function renderVars() {
   thead.append(head);
   table.append(thead, body);
   p.replaceChildren(info, table);
-}
-
-// ================= πίνακας τιμών =================
-const onlyChanges = $('only-changes');
-onlyChanges.onchange = () => { traceStale = true; refresh(); };
-
-const traceCells = r => [String(r.line), ...trace.columns.map((_, i) => r.cells[i] ?? (onlyChanges.checked ? '' : r.rest[i] ?? '')), r.out];
-const traceHead = () => ['Γραμμή', ...trace.columns, 'Έξοδος'];
-
-function renderTrace() {
-  if ($('panel-trace').hidden) return;
-  const holder = $('trace');
-  if (!trace.rows.length) { holder.replaceChildren(empty('Εδώ γράφεται μία γραμμή για κάθε εντολή που αλλάζει κάτι.')); traceStale = true; return; }
-  let body = holder.querySelector('tbody');
-  if (traceStale || !body) {
-    const table = el('table', 'grid trace'), thead = el('thead'), tr = el('tr');
-    for (const h of traceHead()) tr.append(el('th', '', h));
-    thead.append(tr);
-    body = el('tbody');
-    table.append(thead, body);
-    holder.replaceChildren(table);
-    traceStale = false;
-  }
-  body.querySelector('.last')?.classList.remove('last');
-  const f = document.createDocumentFragment();
-  for (const r of trace.rows.slice(body.childElementCount)) {
-    const tr = el('tr');
-    traceCells(r).forEach((c, i) => tr.append(el(i ? 'td' : 'th', i > 0 && i <= trace.columns.length && r.cells[i - 1] === undefined ? 'same' : '', c)));
-    f.append(tr);
-  }
-  const added = f.childElementCount;
-  body.append(f);
-  body.lastElementChild.classList.add('last');
-  if (trace.truncated && !holder.querySelector('.note')) holder.append(el('p', 'note', `Καταγράφηκαν οι πρώτες ${trace.truncated} γραμμές.`));
-  if (added) holder.scrollTop = holder.scrollHeight;
-}
-export const traceTable = () => ({head: traceHead(), rows: trace.rows.map(traceCells), truncated: trace.truncated});
-export async function copyTrace() {
-  if (!trace.rows.length) return false;
-  const rows = [traceHead(), ...trace.rows.map(traceCells)];
-  const table = el('table');
-  table.border = 1;
-  table.style.borderCollapse = 'collapse';
-  rows.forEach((r, i) => { const tr = el('tr'); r.forEach(c => tr.append(el(i ? 'td' : 'th', '', c))); table.append(tr); });
-  const text = rows.map(r => r.map(c => c.replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
-  await navigator.clipboard.write([new ClipboardItem({
-    'text/html': new Blob([table.outerHTML], {type: 'text/html'}), 'text/plain': new Blob([text], {type: 'text/plain'}),
-  })]);
-  return true;
-}
-
-// ================= πίνακες =================
-const direction = $('arrays-direction'), bars = $('arrays-bars');
-direction.onchange = bars.onchange = refresh;
-
-function cell(a, i, scale) {
-  const c = el('div', 'cell', a.cells[i]);
-  for (const k of ['sorted', 'dimmed', 'changed', 'read', 'write']) if (a.marks[k]?.includes(i)) c.classList.add(k);
-  if (a.cells[i] === '–') c.classList.add('none');
-  const n = a.numbers[i];
-  if (scale && n !== null) { c.classList.add('bar'); c.style.setProperty('--size', `${Math.abs(n) / scale * 100}%`); }
-  return c;
-}
-function renderArrays() {
-  if ($('panel-arrays').hidden) return;
-  const holder = $('arrays');
-  if (!view.arrays?.items.length) {
-    holder.replaceChildren(empty(view.arrays ? 'Δεν υπάρχει πίνακας σε αυτό το σημείο του προγράμματος.' : 'Στην εκτέλεση εμφανίζονται εδώ οι πίνακες του προγράμματος.'));
-    return;
-  }
-  const vertical = direction.value === 'v';
-  const wrap = el('div', 'arrays ' + (vertical ? 'v' : 'h'));
-  for (const a of view.arrays.items) {
-    const box = el('div', 'array');
-    box.append(el('h3', '', `${a.name}[${a.dims.join(', ')}]`));
-    const scale = bars.checked ? Math.max(...a.numbers.map(n => Math.abs(n ?? 0))) : 0;
-    if (a.dims.length === 2) {
-      const g = el('div', 'matrix');
-      g.style.gridTemplateColumns = `auto repeat(${a.cols}, auto)`;
-      g.append(el('span', 'ix'));
-      for (let c = 0; c < a.cols; c++) g.append(el('span', 'ix', a.from[1] + c + 1));
-      a.cells.forEach((_, i) => {
-        if (i % a.cols === 0) g.append(el('span', 'ix', a.from[0] + i / a.cols + 1));
-        g.append(cell(a, i, 0));
-      });
-      box.append(g);
-    } else {
-      const l = el('div', 'list');
-      a.cells.forEach((_, i) => {
-        const item = el('div', 'item');
-        item.append(el('span', 'ix', a.from[0] + i + 1), cell(a, i, scale), el('span', 'ptr', a.pointers?.[i]?.join(', ') ?? ''));
-        l.append(item);
-      });
-      box.append(l);
-    }
-    if (a.partial) box.append(el('p', 'note', 'Ο πίνακας είναι μεγάλος· φαίνεται ένα μέρος του.'));
-    wrap.append(box);
-  }
-  const {compare, write: writes} = view.arrays.stats;
-  const x = holder.scrollLeft, y = holder.scrollTop;
-  holder.replaceChildren(wrap, el('p', 'stats', `Συγκρίσεις στοιχείων: ${compare}  ·  Εγγραφές σε στοιχεία: ${writes}`));
-  holder.scrollTo(x, y);
-  holder.querySelector('.cell.write, .cell.read, .cell.changed')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
 }

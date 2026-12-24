@@ -5,6 +5,7 @@ import * as files from './files.js';
 import * as ui from './panels.js';
 import * as flow from './flow.js';
 import * as flowPage from './flow-window.js';
+import * as watch from './watch-window.js';
 import * as printing from './print.js';
 import * as manual from './manual.js';
 import * as lab from './lab.js';
@@ -35,6 +36,7 @@ const TYPE_HINT = {'ΑΚΕΡΑΙΑ': 'ακέραιος', 'ΠΡΑΓΜΑΤΙΚΗ':
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
   mentorWindow.theme(settings.theme);
+  watch.theme(settings.theme);
   document.documentElement.style.setProperty('--code-size', settings.size + 'px');
   $('theme-icon').src = settings.theme === 'dark' ? 'icons/sun.svg' : 'icons/moon.svg';
   $('work').classList.toggle('no-palette', !settings.palette);
@@ -92,7 +94,7 @@ const on = {
     if (error && (first || state !== 'idle')) ed.goTo(error.line);
   },
   started({arrays}) {
-    if (settings.autoArrays && arrays && !['arrays', 'flow', 'mentor'].includes(tab)) showTab('arrays');
+    if (settings.autoArrays && arrays && !watch.isOpen('arrays') && !['arrays', 'flow', 'mentor'].includes(tab)) showTab('arrays');
     else if (!arrays && tab === 'arrays') showTab('vars');
   },
   state({paused, line}) {
@@ -133,6 +135,7 @@ let lastLine = null;
 function setState(s) {
   state = s;
   flowPage.run();
+  watch.run();
   const running = s !== 'idle';
   const [text, cls] = {idle: ready ? ['● Έτοιμο', ''] : ['Φορτώνει ο διερμηνευτής…', 'wait'], running: ready ? ['▶ Εκτελείται', 'run'] : ['Φορτώνει ο διερμηνευτής…', 'wait'],
     paused: ['⏸ Παύση', 'pause'], input: ['⌨ Περιμένει τιμή', 'pause']}[s];
@@ -353,6 +356,8 @@ const actions = {
   'flow-window'() {
     if (!flowPage.open()) toast('Ο browser εμπόδισε το παράθυρο του διαγράμματος. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
   },
+  'trace-window': () => openWatch('trace', 'του πίνακα τιμών'),
+  'arrays-window': () => openWatch('arrays', 'των πινάκων'),
   'flow-in': () => flow.zoomBy(1.2),
   'flow-out': () => flow.zoomBy(1 / 1.2),
   'flow-fit': flow.fit,
@@ -388,6 +393,9 @@ const actions = {
   settings: openSettings,
 };
 let sketchWindow = null;
+function openWatch(name, whose) {
+  if (!watch.open(name)) toast(`Ο browser εμπόδισε το παράθυρο ${whose}. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.`);
+}
 async function act(name) {
   // κουμπί νεότερης έκδοσης με παλιότερο κώδικα στη μνήμη του browser
   if (!actions[name]) return toast('Βγήκε νέα έκδοση. Κάνε ανανέωση της σελίδας (Ctrl+F5).');
@@ -488,14 +496,17 @@ async function refreshFlow() {
 }
 const paperFlow = () => askFlow(flowCode, false);          // η εικόνα βγαίνει πάντα με φωτεινά χρώματα
 $('flow-group').onchange = $('flow-mono').onchange = refreshFlow;
+/** Πλήκτρο εκτέλεσης από άλλο παράθυρο. */
+function remote(name) { if (['run', 'step', 'stop'].includes(name) && !document.querySelector('dialog[open]')) act(name); }
 flowPage.setup({
   ask: (dark, group, mono) => askFlow(ed.code(), dark, group, mono),
   dark: () => settings.theme === 'dark',
   options: () => ({group: $('flow-group').checked, mono: $('flow-mono').checked}),
   run: () => ({line: flowLine, state, name: asking?.name}),
   goTo: line => ed.goTo(line),
-  act: name => { if (['run', 'step', 'stop'].includes(name) && !document.querySelector('dialog[open]')) act(name); },
+  act: remote,
 });
+watch.setup({dark: () => settings.theme === 'dark', run: () => ({state, name: asking?.name}), act: remote});
 flow.onLine(line => { ed.goTo(line); if (matchMedia('(min-width:821px)').matches) ed.focusEditor(); });
 
 let paletteMode;

@@ -119,13 +119,15 @@
     <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
       <div class="bar"><label class="check"><input type="checkbox" id="only-changes" checked> Μόνο οι αλλαγές</label><i class="grow"></i>
         <button class="mini" data-act="copy-trace" title="Για επικόλληση σε Word ή Excel">Αντιγραφή</button>
-        <button class="mini" data-act="print-trace">Εκτύπωση</button></div>
+        <button class="mini" data-act="print-trace">Εκτύπωση</button>
+        <button class="mini" data-act="trace-window" title="Ο πίνακας τιμών σε δικό του παράθυρο, που ενημερώνεται στην εκτέλεση">⧉ Παράθυρο</button></div>
       <div class="scroll" id="trace"></div>
     </div>
     <div class="panel" id="panel-arrays" role="tabpanel" aria-labelledby="tab-arrays" hidden>
       <div class="bar">
         <select id="arrays-direction" aria-label="Απεικόνιση"><option value="v">Κατακόρυφα</option><option value="h">Οριζόντια</option></select>
-        <label class="check"><input type="checkbox" id="arrays-bars"> Ράβδοι</label>
+        <label class="check"><input type="checkbox" id="arrays-bars"> Ράβδοι</label><i class="grow"></i>
+        <button class="mini" data-act="arrays-window" title="Οι πίνακες σε δικό τους παράθυρο, που ενημερώνεται στην εκτέλεση">⧉ Παράθυρο</button>
       </div>
       <div class="scroll" id="arrays"></div>
       <div class="legend"><span class="read">διαβάζεται</span><span class="write">θα γραφτεί</span><span class="changed">μόλις άλλαξε</span><span class="sorted">στη θέση του</span></div>

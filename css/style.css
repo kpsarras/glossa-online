@@ -138,6 +138,7 @@ h2, h3, p { margin:0; }
 .panel { flex:1; min-height:0; overflow:auto; }
 #panel-trace, #panel-arrays, #panel-flow, #panel-mentor { display:flex; flex-direction:column; overflow:hidden; }
 .bar { display:flex; align-items:center; gap:12px; padding:6px 10px; }
+#panel-trace > .bar, #panel-arrays > .bar { flex-wrap:wrap; gap:6px 10px; }
 .bar select { padding:3px 6px; border:1px solid var(--border); border-radius:7px; background:var(--input); }
 .scroll { flex:1; min-height:0; overflow:auto; }
 .empty, .note, .stats { padding:12px 14px; color:var(--muted); }

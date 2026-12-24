@@ -1,0 +1,13 @@
+/* Ο πίνακας τιμών ή οι πίνακες σε δικό τους παράθυρο (watch.html)· οι ίδιοι οι πίνακες ακολουθούν το style.css. */
+html:has(body.watch), body.watch { height:100%; overflow:hidden; }
+body.watch { display:flex; flex-direction:column; background:var(--surface); }
+.watch > header { flex-wrap:wrap; gap:6px 10px; border-bottom:1px solid var(--border); }
+.watch [hidden] { display:none; }
+.watch .arrays.v { flex-wrap:wrap; }
+.watch #message { position:fixed; left:50%; bottom:44px; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); padding:9px 16px; border-radius:10px; background:var(--text); color:var(--surface); box-shadow:0 4px 16px #0004; }
+@media print {
+  html:has(body.watch), body.watch { display:block; height:auto; overflow:visible; background:#fff !important; color:#000; }
+  .watch > :not(#content, .legend) { display:none; }
+  .watch #content { overflow:visible; zoom:1 !important; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  .watch thead th { position:static; } .watch tr, .watch .array { break-inside:avoid; }
+}
