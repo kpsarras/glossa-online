@@ -213,6 +213,7 @@ h2, h3, p { margin:0; }
 .m-next { display:flex; justify-content:space-between; gap:8px; padding-top:12px; border-top:1px solid var(--border); } .m-next .mini { white-space:normal; text-align:left; }
 
 /* ---------- γραμμή κατάστασης, παράθυρα ---------- */
+footer a { color:inherit; } #help a { color:var(--accent-text); }
 footer { display:flex; align-items:center; gap:10px; padding:4px 14px; background:var(--surface); border-top:1px solid var(--border); font-size:12.5px; color:var(--muted); min-height:32px; }
 .chip { padding:2px 10px; border-radius:99px; background:var(--surface2); border:1px solid var(--border); white-space:nowrap; }
 .chip.run { display:inline; min-height:0; margin:0; background:var(--run); color:#fff; } .chip.pause { background:var(--changed); color:var(--text); } .chip.wait { background:var(--accent-soft); color:var(--accent-text); }
