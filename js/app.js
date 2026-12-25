@@ -298,6 +298,7 @@ const actions = {
   share: openShare,
   'linked-back'() { const own = share.kept(store).find(k => k.code === store.get('linked')?.own); if (own) restore(own); },
   'linked-close'() { store.set('linked', {...store.get('linked'), hidden: true}); showLinked(); },
+  'phone-close'() { store.set('phone-closed', true); $('phone').hidden = true; },
   'print-trace': () => printing.open('trace'),
   'print-flow': () => printing.open('flow'),
   check() {
@@ -656,6 +657,9 @@ ed.createEditor($('editor'), {
   cursor(head) { const p = ed.position(head); $('position').textContent = `Γραμμή ${p.line}, Στήλη ${p.column}`; },
   breakpoints: () => post('breakpoints', {lines: ed.breakpointLines()}),
 });
+// Μόνο σε κινητά: τα τάμπλετ έχουν μικρή πλευρά 600 και πάνω. Όποιος ήρθε από link θέλει το πρόγραμμα του link, που ανοίγει εδώ.
+const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+$('phone').hidden = !phone || share.isLink(location.hash) || !!store.get('phone-closed');
 const draft = store.get('draft');
 ui.resetPanels('Η εκτέλεση δεν έχει ξεκινήσει.');
 startWorker();

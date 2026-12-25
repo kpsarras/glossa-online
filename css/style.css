@@ -257,6 +257,9 @@ body.mentor-page { display:block; overflow:hidden; } .mentor-page > #panel-mento
 /* ---------- κοινοποίηση με link ---------- */
 #linked { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 12px; background:var(--accent-soft); color:var(--accent-text); border-bottom:1px solid var(--border); font-size:13px; }
 #linked-text { overflow-wrap:anywhere; min-width:0; }
+#phone { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; margin:8px 8px 0; padding:10px 12px; border-radius:12px; background:var(--accent-soft); color:var(--accent-text); font-size:14px; }
+#phone[hidden] { display:none; }
+#phone a { grid-area:2 / 1 / auto / span 2; padding:10px 14px; border-radius:9px; background:#4F46E5; color:#fff; font-weight:600; text-align:center; text-decoration:none; }
 #share { width:min(560px,calc(100vw - 24px)); } #share section { display:grid; gap:6px; } #share h3 { font-size:14px; }
 .share-row { display:flex; flex-wrap:wrap; gap:8px; } .share-row input { flex:1 1 220px; min-width:0; padding:7px 10px; border:1px solid var(--border); border-radius:7px; background:var(--input); font:13px var(--mono); }
 #kept-list { display:grid; gap:4px; max-height:190px; overflow:auto; } #kept-list button { display:flex; justify-content:space-between; gap:12px; padding:7px 10px; text-align:left; overflow-wrap:anywhere; border-color:var(--border); } #kept-list .sub { white-space:nowrap; }
