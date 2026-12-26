@@ -81,6 +81,7 @@ const actions = {
     send('marks', {marks: r.marks, first: true});
   },
   flow(m) { send('reply', {id: m.id, data: JSON.parse(session.flow(m.code, m.group, m.mono, m.dark))}); },
+  'random-line'(m) { send('reply', {id: m.id, data: JSON.parse(session.random_line(m.code))}); },
   lab(m) { send('reply', {id: m.id, data: JSON.parse(session.lab(m.action, JSON.stringify(m.options)))}); },
   start(m) {
     ({speed, breakpoints} = m);

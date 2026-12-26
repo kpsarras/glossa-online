@@ -18,7 +18,7 @@ from app.glossa import (GlossaError, GlossaRuntimeError, InputRequest, Interpret
 from app.glossa.analyzer import Diagnostic
 from app.markers import _norm, auto_inputs, eval_bound, regions
 from app.trace import OUTPUT_KEY, TraceRecorder, array_text, value_text
-from randspec import RandomSpec
+from randspec import RandomSpec, suggestion
 
 sys.set_int_max_str_digits(0)         # π.χ. ΓΡΑΨΕ με πολύ μεγάλο παραγοντικό
 sys.setrecursionlimit(20000)          # όπως στο main.py των Windows (αναδρομικές συναρτήσεις)
@@ -112,6 +112,12 @@ class Session:
     def check(self, code):
         program, out, marks = self._check(code, False)
         return json.dumps({"ok": program is not None, "out": out, "marks": marks})
+
+    def random_line(self, code):
+        try:
+            return json.dumps(suggestion(code, parse(code)))
+        except (GlossaError, RecursionError):
+            return json.dumps({"error": True})
 
     # ---------- διάγραμμα ροής ----------
     def set_measure(self, function):

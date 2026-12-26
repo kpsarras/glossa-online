@@ -7,7 +7,9 @@ import re
 from decimal import Decimal
 
 from app.keywords import fold_lookalikes, normalize
-from app.randinput import random_value
+from app.coach import _walk
+from app.glossa import ast
+from app.randinput import NUM_RULES, SMALL_NAMES, TEXT_RULES, is_text_name, random_value
 
 LINE = re.compile(r"\s*!\s*ΤΥΧΑΙ(?:Α|ΕΣ)(?:\s+ΤΙΜΕΣ)?\s*:")
 NUMBER = r"[+-]?\d+(?:\.\d+)?"
@@ -98,6 +100,44 @@ class Rule:
         v = Decimal(r.randint(int(self.lo * scale), int(self.hi * scale))).scaleb(-decimals)
         s = f"{v:f}"
         return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def _first(rules, name):
+    return next((i for i, rule in enumerate(rules) if any(normalize(name).startswith(p) for p in rule[0])), None)
+
+
+def _suggest(name, vtype):
+    """Μια αρχική πρόταση για μεταβλητή του προγράμματος, κοντά στις τιμές που θα έπαιρνε και μόνη της."""
+    if vtype == "ΧΑΡΑΚΤΗΡΑΣ" or (vtype is None and is_text_name(name)):
+        rule = _first(TEXT_RULES, name)
+        if rule is not None:
+            for label, example in CATEGORIES.items():
+                if _first(TEXT_RULES, example) == rule:
+                    return label
+            words = TEXT_RULES[rule][0]
+            return "Α/Κ" if "ΦΥΛ" in words else "ΝΑΙ/ΟΧΙ" if "ΑΠΑΝΤ" in words else "Α/Β/Γ"
+        return "όνομα"
+    if normalize(name) in SMALL_NAMES:
+        return "5..20"
+    rule = _first(NUM_RULES, name)
+    return "1..100" if rule is None else f"{NUM_RULES[rule][1]}..{NUM_RULES[rule][2]}"
+
+
+def suggestion(code, program):
+    """Για το «?» δίπλα στις τυχαίες τιμές: η υπάρχουσα γραμμή (found) ή μια έτοιμη για τις ΔΙΑΒΑΣΕ του προγράμματος, και μετά
+    από ποια γραμμή μπαίνει."""
+    for n, line in enumerate(code.split("\n"), 1):
+        if LINE.match(normalize(line)):
+            return {"found": n, "text": line.strip()}
+    entries = {}
+    for block in [program.main, *program.subprograms.values()]:
+        types = {_key(d.text): d.vtype for d in block.vars}
+        for s, _ in _walk(block.body):
+            for t in s.targets if isinstance(s, ast.Read) else ():
+                vtype = types.get(_key(t.text))
+                if vtype != "ΛΟΓΙΚΗ":
+                    entries.setdefault(_key(t.text), f"{t.text} {_suggest(t.text, vtype)}")
+    return {"after": program.main.line, "text": f"! Τυχαία: {', '.join(entries.values())}" if entries else ""}
 
 
 class RandomSpec:

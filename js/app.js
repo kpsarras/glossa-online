@@ -53,6 +53,7 @@ const post = (type, data = {}) => worker?.postMessage({type, ...data});
 /** Ερώτηση στον διερμηνευτή με απάντηση (διάγραμμα, AlgoLab)· {error} αν δεν γίνεται. */
 let requests = 0;
 const replies = new Map();
+let randomLine = {};                      // η γραμμή «! Τυχαία: …» που δείχνει το παράθυρο του «?»
 const request = (type, data) => new Promise(resolve => { replies.set(++requests, resolve); post(type, {id: requests, ...data}); });
 
 function startWorker() {
@@ -353,6 +354,22 @@ const actions = {
     if (tab === 'flow' && matchMedia('(max-width:820px)').matches) $('side').scrollIntoView({block: 'end'});      // στο κινητό είναι πιο κάτω
   },
   help: () => $('help').showModal(),
+  async 'random-help'() {
+    const r = randomLine = await request('random-line', {code: ed.code()}), running = state !== 'idle';
+    const text = $('random-line-text'), can = !r.error && !!r.text && !running;
+    $('random-line-note').textContent = running ? 'Για να αλλάξεις τη γραμμή, σταμάτησε πρώτα την εκτέλεση.'
+      : r.error ? 'Το πρόγραμμα έχει κάποιο λάθος. Διόρθωσέ το (F7) και η γραμμή του θα ετοιμαστεί εδώ. Για παράδειγμα:'
+      : r.found ? `Η γραμμή υπάρχει ήδη στο πρόγραμμα (γραμμή ${r.found}). Άλλαξέ την εδώ, αν θέλεις:`
+      : r.text ? 'Έτοιμη γραμμή για το πρόγραμμά σου. Άλλαξέ την όπως θέλεις:'
+      : 'Το πρόγραμμα δεν έχει ΔΙΑΒΑΣΕ, οπότε δεν χρειάζεται τυχαίες τιμές. Για παράδειγμα:';
+    text.value = r.text || '! Τυχαία: ΒΑΘΜΟΣ 1..100, ΦΥΛΟ Α/Κ, ΟΝ επώνυμο';
+    text.readOnly = !can;
+    $('random-line-put').hidden = !can;
+    $('random-line-put').textContent = r.found ? 'Αλλαγή στο πρόγραμμα' : 'Βάλε τη στο πρόγραμμα';
+    $('random-line').returnValue = '';
+    $('random-line').showModal();
+  },
+  'random-manual'() { $('random-line').close(); return openManual('ΔΙΑΒΑΣΕ'); },
   'flow-wide'() { flowWide = !flowWide; showTab('flow'); },
   'flow-window'() {
     if (!flowPage.open()) toast('Ο browser εμπόδισε το παράθυρο του διαγράμματος. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
@@ -433,6 +450,15 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (b) act(b.dataset.act);
 });
+$('random-line').onclose = () => {
+  let text = $('random-line-text').value.replace(/\s*\n\s*/g, ' ').trim();
+  if ($('random-line').returnValue !== 'put' || !text) return;
+  if (!text.startsWith('!')) text = '! ' + text;
+  ed.putLine(text, randomLine);
+  $('random').checked = true;
+  toast('Η γραμμή μπήκε στο πρόγραμμα. Πάτα «Εκτέλεση».');
+};
+$('random-line-text').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!e.target.readOnly) $('random-line-put').click(); } };
 $('ask').onsubmit = e => { e.preventDefault(); answer(); };
 
 // ================= καρτέλες, παλέτα, παραδείγματα =================

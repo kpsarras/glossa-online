@@ -63,6 +63,9 @@ MANUAL_CHANGES = [
 ]
 
 
+# Παραδείγματα που υπάρχουν μόνο online (δεν τα έχει ο φάκελος των Windows).
+ONLINE_EXAMPLES = ["tyxaies_times.glo"]
+
 # Ό,τι υπάρχει μόνο online: μπαίνει στο τέλος της σελίδας.
 MANUAL_ADDITIONS = {
     "io": """
@@ -72,10 +75,12 @@ MANUAL_ADDITIONS = {
 ! Τυχαία: ΒΑΘΜΟΣ 1..100, ΦΥΛΟ Α/Κ, Χ επώνυμο
 ```
 
-- **Όρια:** `ΒΑΘΜΟΣ 1..100`, από 1 έως και 100, ή `ΥΨΟΣ 1.50..2.10` για δεκαδικούς. Σε πίνακα ισχύουν για όλα τα κελιά.
+- **Όρια:** `ΒΑΘΜΟΣ 1..100`, από 1 έως και 100, ή `ΥΨΟΣ 1.50..2.10` για δεκαδικούς.
+- **Πίνακες:** γράφεις μόνο το όνομα, χωρίς αγκύλες, και ισχύει για όλα τα κελιά. Για τους πίνακες `ΟΝ[30]` και `ΒΑΘΜΟΣ[30, 5]` γράφεις `! Τυχαία: ΟΝ επώνυμο, ΒΑΘΜΟΣ 1..100`.
 - **Επιλογές:** `ΟΝΟΜΑ ΜΑΡΙΑ/ΝΙΚΟΣ/ΕΛΕΝΗ`, μία από αυτές κάθε φορά.
 - **Έτοιμη κατηγορία:** όνομα, επώνυμο, ονοματεπώνυμο, πόλη, ομάδα, προϊόν, μήνας, ημέρα, χρώμα.
-- Όποια μεταβλητή δεν αναφέρεται, παίρνει τις συνηθισμένες τιμές. Σε άλλους διερμηνευτές η γραμμή είναι απλό σχόλιο.""",
+- Όποια μεταβλητή δεν αναφέρεται, παίρνει τις συνηθισμένες τιμές. Σε άλλους διερμηνευτές η γραμμή είναι απλό σχόλιο.
+- Το κουμπί «?» δίπλα στο «🎲 Τυχαίες τιμές» ετοιμάζει τη γραμμή για το πρόγραμμά σου.""",
 }
 
 
@@ -194,6 +199,8 @@ def main():
         code = code.replace("\r\n", "\n")
         (ex_dir / f.name).write_text(code, "utf-8", newline="\n")
         lang["examples"].append({"file": f.name, "title": title_of(code), "algorithm": f.suffix.lower() == ".alg"})
+    for name in ONLINE_EXAMPLES:
+        lang["examples"].append({"file": name, "title": title_of((ex_dir / name).read_text("utf-8")), "algorithm": False})
     (HERE / "data").mkdir(exist_ok=True)
     (HERE / "data" / "language.json").write_text(json.dumps(lang, ensure_ascii=False, indent=1), "utf-8", newline="\n")
     (HERE / "data" / "manual.json").write_text(json.dumps(pages, ensure_ascii=False, indent=1), "utf-8", newline="\n")

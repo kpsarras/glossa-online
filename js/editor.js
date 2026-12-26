@@ -357,6 +357,12 @@ export function convertCode() {
 export function setReadOnly(on) {
   view.dispatch({effects: readOnly.reconfigure(on ? EditorState.readOnly.of(true) : [])});
 }
+/** Νέα γραμμή κάτω από τη γραμμή after, ή στη θέση της γραμμής found αν υπάρχει ήδη. */
+export function putLine(text, {after, found}) {
+  const l = lineAt(view.state, found ?? after), from = found ? l.from : l.to, insert = found ? text : '\n' + text;
+  view.dispatch({changes: {from, to: l.to, insert}, selection: {anchor: from + insert.length}, scrollIntoView: true, userEvent: 'input'});
+  view.focus();
+}
 export const refreshColours = () => view.dispatch({effects: recolour.of(null)});
 export const focusEditor = () => view.focus();
 export function position(head) {

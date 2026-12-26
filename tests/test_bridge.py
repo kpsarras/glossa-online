@@ -31,7 +31,7 @@ def run(code, inputs=()):
 
 class Bridge(unittest.TestCase):
     def test_every_example_runs(self):
-        values = {"algorithmos_fysalida.alg": [3, 9, 1, 5], "algorithmos_megistos.alg": [3, 9, 1, 14], "dyadiki.glo": [13],
+        values = {"tyxaies_times.glo": ["Α", "Α1", 10, 20, 30] * 5, "algorithmos_fysalida.alg": [3, 9, 1, 5], "algorithmos_megistos.alg": [3, 9, 1, 14], "dyadiki.glo": [13],
                   "epilekse.glo": [25, 17], "fysalida.glo": [6, 5, 4, 3, 2, 1], "meso_oro.glo": [10, 15, 20]}
         for f in (ROOT / "examples").iterdir():
             with self.subTest(f.name):
@@ -126,6 +126,26 @@ class Bridge(unittest.TestCase):
         s = Session()
         s.start(NAME.format("α", "ΔΙΑΒΑΣΕ α\nΓΡΑΨΕ α"), True)
         self.assertEqual(json.loads(s.advance(10**9, 1000, []))["state"], "done")
+
+    def test_random_line(self):
+        code = ("ΠΡΟΓΡΑΜΜΑ Τ\n{}\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Β[2,2], Υ\nΧΑΡΑΚΤΗΡΕΣ: Ο[2], ΦΥΛΟ\nΑΡΧΗ\nΔΙΑΒΑΣΕ Β[1,2], Ο[2], ΦΥΛΟ\n"
+                "ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ")
+        s = Session()
+        r = json.loads(s.random_line(code.format("")))
+        self.assertEqual(r, {"after": 1, "text": "! Τυχαία: Β 1..100, Ο όνομα, ΦΥΛΟ Α/Κ"})
+        self.assertEqual(json.loads(s.random_line(code.format(r["text"])))["found"], 2)
+        s.start(code.format("! Τυχαία: Β 7..7, Ο 'α, β', ΦΥΛΟ Χ/Χ"), True)
+        out = "\n".join(t for t, _, _ in json.loads(s.advance(10**9, 1000, []))["out"])
+        for line in ("Β[1, 2] ← 7 ", "Ο[2] ← α, β ", "ΦΥΛΟ ← Χ "):
+            self.assertIn(line, out)
+
+    def test_random_line_with_mistakes(self):
+        code = "ΠΡΟΓΡΑΜΜΑ Τ\n! Τυχαία: {}\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Β\nΑΡΧΗ\nΔΙΑΒΑΣΕ Β\nΓΡΑΨΕ Β\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"
+        for spec, expected in (("Β 1-9", "δύο τελείες"), ("Β 9..1", "μεγαλύτερο"), ("Β 1.5..2", "ακέραιοι"), ("Β όνομα", "κείμενο"),
+                               ("Γ 1..2", "Δεν υπάρχει"), ("Β 1,5..2", "τελεία")):
+            r = json.loads(Session().check(code.format(spec)))
+            self.assertTrue(r["ok"])
+            self.assertIn(expected, r["marks"][0]["message"])
 
     def test_huge_numbers_and_arrays_reach_the_page(self):
         s = run(NAME.format("Π[500], ι", "ΓΙΑ ι ΑΠΟ 1 ΜΕΧΡΙ 500\nΠ[ι] <- 10 ^ ι\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ"))[2]

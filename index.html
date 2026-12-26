@@ -94,6 +94,7 @@
       <div class="head">
         <h2>Οθόνη</h2><span class="sub">έξοδος</span><i class="grow"></i>
         <label class="check" title="Οι ΔΙΑΒΑΣΕ παίρνουν τυχαίες τιμές, ανάλογα με τον τύπο και το όνομα. Δικά σου όρια: γραμμή «! Τυχαία: ΒΑΘΜΟΣ 1..100, ΦΥΛΟ Α/Κ»"><input type="checkbox" id="random"> 🎲 Τυχαίες τιμές</label>
+        <button class="mini" id="random-help" data-act="random-help" title="Πώς ορίζω εγώ τις τυχαίες τιμές" aria-label="Πώς ορίζω εγώ τις τυχαίες τιμές">?</button>
         <button class="mini" data-act="copy-output">Αντιγραφή</button>
         <button class="mini" data-act="clear">Καθαρισμός</button>
       </div>
@@ -269,6 +270,22 @@
   </form>
 </dialog>
 
+<dialog id="random-line">
+  <form method="dialog">
+    <h2>🎲 Τυχαίες τιμές όπως τις θέλεις</h2>
+    <p>Όταν είναι τσεκαρισμένο το «🎲 Τυχαίες τιμές», οι ΔΙΑΒΑΣΕ παίρνουν μόνες τους τιμές. Με μια γραμμή-σχόλιο στο πρόγραμμα ορίζεις εσύ ποιες:</p>
+    <table>
+      <tr><td><code>ΒΑΘΜΟΣ 1..100</code><td>από 1 έως και 100
+      <tr><td><code>ΥΨΟΣ 1.50..2.10</code><td>με δεκαδικά
+      <tr><td><code>ΦΥΛΟ Α/Κ</code><td>μία από τις επιλογές
+      <tr><td><code>Χ επώνυμο</code><td>έτοιμη κατηγορία: όνομα, επώνυμο, ονοματεπώνυμο, πόλη, ομάδα, προϊόν, μήνας, ημέρα, χρώμα
+      <tr><td>Πίνακας<td>μόνο το όνομά του, χωρίς αγκύλες· ισχύει για όλα τα κελιά
+    </table>
+    <label class="line-field"><span id="random-line-note"></span><textarea id="random-line-text" rows="2" spellcheck="false"></textarea></label>
+    <div class="actions"><button type="button" class="mini" data-act="random-manual">Εγχειρίδιο</button><i class="grow"></i><button value="">Κλείσιμο</button><button class="primary" value="put" id="random-line-put">Βάλε τη στο πρόγραμμα</button></div>
+  </form>
+</dialog>
+
 <dialog id="help">
   <form method="dialog">
     <h2>Glossa++ online</h2>
@@ -294,7 +311,7 @@
       <tr><td><kbd>Ctrl</kbd> <kbd>P</kbd><td>Εκτύπωση ή PDF
       <tr><td>Κουμπί «Κοινοποίηση»<td>Link που ανοίγει κατευθείαν το πρόγραμμά σου· εκεί βρίσκεις και όσα δικά σου κρατήθηκαν όταν άνοιξες link
     </table>
-    <p>Με μια γραμμή <code>! Είσοδος: 5, 8, 12</code> οι ΔΙΑΒΑΣΕ παίρνουν αυτόματα αυτές τις τιμές.</p>
+    <p>Με μια γραμμή <code>! Είσοδος: 5, 8, 12</code> οι ΔΙΑΒΑΣΕ παίρνουν αυτόματα αυτές τις τιμές. Με το «🎲 Τυχαίες τιμές» παίρνουν τυχαίες· το «?» δίπλα του δείχνει πώς τις ορίζεις εσύ.</p>
     <p>Ερωτήσεις, λάθη ή ιδέες: <a href="mailto:info@glossaplusplus.gr">info@glossaplusplus.gr</a></p>
     <div class="actions"><span class="sub" id="version"></span><i class="grow"></i><button class="primary" autofocus>Κλείσιμο</button></div>
   </form>
