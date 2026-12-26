@@ -15,9 +15,10 @@ from app.arrays import ArrayInsight, changed_positions
 from app.coach import find_tips
 from app.glossa import (GlossaError, GlossaRuntimeError, InputRequest, Interpreter, OutputEvent, StepEvent,
                         analyze, interpreter, parse)
+from app.glossa.analyzer import Diagnostic
 from app.markers import _norm, auto_inputs, eval_bound, regions
-from app.randinput import random_value
 from app.trace import OUTPUT_KEY, TraceRecorder, array_text, value_text
+from randspec import RandomSpec
 
 sys.set_int_max_str_digits(0)         # π.χ. ΓΡΑΨΕ με πολύ μεγάλο παραγοντικό
 sys.setrecursionlimit(20000)          # όπως στο main.py των Windows (αναδρομικές συναρτήσεις)
@@ -74,6 +75,9 @@ class Session:
             e = GlossaError("Η έκφραση είναι υπερβολικά σύνθετη.")
             return None, self._error(e), []
         diags = [d for d in analyze(program) if self.show_warnings or d.severity == "error"]
+        self.spec = RandomSpec(code, program)
+        if self.show_warnings:
+            diags += [Diagnostic(line, "warning", message) for line, message in self.spec.problems]
         errors = [d for d in diags if d.severity == "error"]
         warnings = [d for d in diags if d.severity == "warning"]
         out = []
@@ -200,6 +204,7 @@ class Session:
         self.pending = None
         self.asking = None
         self.random_count = 0
+        self.run_spec = self.spec          # ο «Έλεγχος» στη μέση της εκτέλεσης δεν την αλλάζει
         self.queue = auto_inputs(code) or []
         self.random = random_inputs and not self.queue
         out.append([f"▶ Εκτέλεση: {program.main.text}", "info", True])
@@ -277,13 +282,13 @@ class Session:
                 out.append([f"🎲 Σταμάτησαν οι τυχαίες τιμές μετά από {RANDOM_INPUT_LIMIT} ΔΙΑΒΑΣΕ (μήπως η επανάληψη "
                             "περιμένει μια συγκεκριμένη τιμή για να τελειώσει;). Δώσε τις επόμενες τιμές εσύ.", "info", False])
                 return None
-            value = random_value(event.name, event.vtype)
+            value = self.run_spec.value(event.name, event.vtype)
             out.append([f"{event.name} ← {value}  🎲", "input", False])
             return value
         return None
 
     def random_for_input(self):
-        return random_value(self.asking.name, self.asking.vtype) if self.asking else ""
+        return self.run_spec.value(self.asking.name, self.asking.vtype) if self.asking else ""
 
     def _finish(self):
         self.recorder.finish(self.interp.main_frame)

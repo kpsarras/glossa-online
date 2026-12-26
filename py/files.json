@@ -1,6 +1,7 @@
 [
  "bridge.py",
  "qtlite.py",
+ "randspec.py",
  "app/__init__.py",
  "app/arrays.py",
  "app/coach.py",

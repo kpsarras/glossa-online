@@ -63,6 +63,22 @@ MANUAL_CHANGES = [
 ]
 
 
+# Ό,τι υπάρχει μόνο online: μπαίνει στο τέλος της σελίδας.
+MANUAL_ADDITIONS = {
+    "io": """
+## Τυχαίες τιμές
+Με το «🎲 Τυχαίες τιμές» οι ΔΙΑΒΑΣΕ παίρνουν μόνες τους τιμές, ανάλογα με τον τύπο και το όνομα κάθε μεταβλητής. Με μια γραμμή-σχόλιο ορίζεις εσύ τι τιμές θέλεις:
+```
+! Τυχαία: ΒΑΘΜΟΣ 1..100, ΦΥΛΟ Α/Κ, Χ επώνυμο
+```
+
+- **Όρια:** `ΒΑΘΜΟΣ 1..100`, από 1 έως και 100, ή `ΥΨΟΣ 1.50..2.10` για δεκαδικούς. Σε πίνακα ισχύουν για όλα τα κελιά.
+- **Επιλογές:** `ΟΝΟΜΑ ΜΑΡΙΑ/ΝΙΚΟΣ/ΕΛΕΝΗ`, μία από αυτές κάθε φορά.
+- **Έτοιμη κατηγορία:** όνομα, επώνυμο, ονοματεπώνυμο, πόλη, ομάδα, προϊόν, μήνας, ημέρα, χρώμα.
+- Όποια μεταβλητή δεν αναφέρεται, παίρνει τις συνηθισμένες τιμές. Σε άλλους διερμηνευτές η γραμμή είναι απλό σχόλιο.""",
+}
+
+
 def source_of(text: str, node) -> str:
     start = min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
     return "\n".join(text.split("\n")[start - 1:node.end_lineno])
@@ -136,6 +152,8 @@ def manual(src: Path):
         if len(found) != 1:
             raise SystemExit(f"Στο εγχειρίδιο άλλαξε η φράση «{old.strip()}»· δες το MANUAL_CHANGES.")
         found[0]["text"] = found[0]["text"].replace(old, new)
+    for page_id, more in MANUAL_ADDITIONS.items():
+        next(p for p in pages if p["id"] == page_id)["text"] += "\n" + more
     return pages, scope["KEYWORD_PAGE"]
 
 
@@ -184,7 +202,7 @@ def main():
     # INK/BG: το χρώμα γραμμάτων και φόντου του θέματος
     icons = {k: " ".join(v.replace("INK", "currentColor").replace("BG", "var(--surface)").split()) for k, v in icons["SVG"].items()}
     (HERE / "data" / "sketch-icons.json").write_text(json.dumps(icons, ensure_ascii=False, indent=1), "utf-8", newline="\n")
-    listing = ["bridge.py", "qtlite.py", *sorted(files)]
+    listing = ["bridge.py", "qtlite.py", "randspec.py", *sorted(files)]
     (OUT / "files.json").write_text(json.dumps(listing, indent=1), "utf-8", newline="\n")
     print(f"Έτοιμο: Glossa++ {lang['version']}, {len(files)} αρχεία, {len(lang['examples'])} παραδείγματα.")
 
