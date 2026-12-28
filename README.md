@@ -66,6 +66,8 @@ python -m http.server 8000
 | `js/lab.js` | AlgoLab: βιβλιοθήκη και σύγκριση (οι αλγόριθμοι, `py/app/lab.py`, έρχονται από τα Windows) |
 | `sketch.html`, `js/sketch.js`, `js/sketch-model.js`, `js/sketch-fill.js`, `js/pdf.js` | Πρόχειρο (τα εικονίδια, `data/sketch-icons.json`, έρχονται από τα Windows) |
 | `py/qtlite.py` | Όσα λίγα από το PySide6 χρειάζεται το διάγραμμα ροής των Windows |
+| `diermineftis-glossas.html`, `css/parousiasi.css`, `img/` | Σελίδα παρουσίασης, για τις μηχανές αναζήτησης και όποιον δεν ξέρει το Glossa++ |
+| `sitemap.xml`, `robots.txt` | Για τη Google· κάθε νέα σελίδα με κείμενο μπαίνει και στο `sitemap.xml` |
 | `js/worker.js` | Τρέχει την Python σε δικό της νήμα και ρυθμίζει τον ρυθμό |
 | `py/bridge.py` | Σύνδεση σελίδας και διερμηνευτή (ό,τι κάνει στα Windows το `app/window/execution.py`) |
 | `py/app/`, `data/`, `examples/` | Από την έκδοση Windows, με το `tools/sync_core.py` |

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Τι είναι το Glossa++; Διερμηνευτής ΓΛΩΣΣΑΣ online για την ΑΕΠΠ</title>
+<meta name="description" content="Γράψε και τρέξε προγράμματα σε ΓΛΩΣΣΑ και αλγορίθμους σε ψευδογλώσσα στον browser, χωρίς εγκατάσταση. Εκτέλεση βήμα-βήμα, πίνακας τιμών, διάγραμμα ροής, παραδείγματα.">
+<link rel="canonical" href="https://glossaplusplus.gr/diermineftis-glossas.html">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="el_GR">
+<meta property="og:site_name" content="Glossa++">
+<meta property="og:title" content="Glossa++: διερμηνευτής ΓΛΩΣΣΑΣ online">
+<meta property="og:description" content="Προγράμματα σε ΓΛΩΣΣΑ και αλγόριθμοι σε ψευδογλώσσα στον browser, χωρίς εγκατάσταση.">
+<meta property="og:url" content="https://glossaplusplus.gr/diermineftis-glossas.html">
+<meta property="og:image" content="https://glossaplusplus.gr/img/epeksergastis.webp">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/parousiasi.css">
+<script>
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('glossa-online/settings') ?? '{}').theme ?? 'light'; }
+  catch { document.documentElement.dataset.theme = 'light'; }
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Glossa++",
+  "url": "https://glossaplusplus.gr/",
+  "description": "Διερμηνευτής της ΓΛΩΣΣΑΣ και των αλγορίθμων σε ψευδογλώσσα, για την Πληροφορική Γ΄ Λυκείου.",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "JavaScript, WebAssembly",
+  "inLanguage": "el",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+  "author": {"@type": "Person", "name": "Κωνσταντίνος Ψαρράς"}
+}
+</script>
+</head>
+<body>
+<header class="bar-top"><div class="wrap"><a class="brand" href="./"><img src="icons/icon.svg" alt="" width="30" height="30">Glossa++</a></div></header>
+<main>
+  <div class="intro"><div class="wrap">
+    <h1>Διερμηνευτής ΓΛΩΣΣΑΣ στον browser</h1>
+    <p>Με το Glossa++ γράφεις και εκτελείς προγράμματα σε ΓΛΩΣΣΑ και αλγορίθμους σε ψευδογλώσσα, όπως διδάσκονται στην Πληροφορική της Γ΄ Λυκείου (ΑΕΠΠ). Ανοίγεις τη σελίδα και ξεκινάς.</p>
+    <a class="go" href="./">Άνοιξε τον διερμηνευτή</a><small>Δωρεάν, χωρίς εγκατάσταση και χωρίς εγγραφή</small>
+    <img src="img/epeksergastis.webp" width="1920" height="1140" alt="Το Glossa++ σε παύση, στη μέση της ταξινόμησης φυσαλίδας: αριστερά ο κώδικας με φωτισμένη την επόμενη εντολή, δεξιά ο πίνακας Π με το στοιχείο που μόλις άλλαξε, κάτω η Οθόνη">
+  </div></div>
+
+  <section class="wrap">
+    <h2>Βλέπεις τι κάνει κάθε εντολή</h2>
+    <p>Το πρόγραμμα τρέχει ολόκληρο ή μία εντολή τη φορά. Σε κάθε βήμα φωτίζεται η γραμμή που εκτελείται και ενημερώνονται οι μεταβλητές, ο πίνακας τιμών, οι πίνακες και το διάγραμμα ροής.</p>
+    <div class="pair start">
+      <div>
+        <h3>Πίνακας τιμών</h3>
+        <p>Γεμίζει μόνος του όσο τρέχει το πρόγραμμα: ποια γραμμή εκτελέστηκε, ποια μεταβλητή άλλαξε και τι εμφανίστηκε. Έτσι ελέγχεις τον πίνακα που έφτιαξες στο χαρτί. Αντιγράφεται σε Word και Excel και τυπώνεται.</p>
+        <div class="shot"><img src="img/pinakas-timon.webp" width="670" height="704" loading="lazy" alt="Πίνακας τιμών για τον μέσο όρο τριών βαθμών, με στήλες Γραμμή, i, Β, Σ, ΜΟ και Έξοδος"></div>
+      </div>
+      <div>
+        <h3>Διάγραμμα ροής από τον κώδικα</h3>
+        <p>Το Glossa++ σχεδιάζει το διάγραμμα ροής του προγράμματος που έγραψες. Στην εκτέλεση βήμα-βήμα φωτίζεται το σχήμα της εντολής που εκτελείται. Το αποθηκεύεις ως εικόνα PNG ή SVG για φύλλο εργασίας ή παρουσίαση.</p>
+        <div class="shot"><img src="img/diagramma-rois.webp" width="652" height="746" loading="lazy" alt="Διάγραμμα ροής για τον μέσο όρο τριών βαθμών, με μια επανάληψη ΓΙΑ και μια επιλογή ΑΝ"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Παραδείγματα προγραμμάτων σε ΓΛΩΣΣΑ</h2>
+    <p>Κάθε παράδειγμα ανοίγει έτοιμο στον διερμηνευτή, για να το τρέξεις και να το αλλάξεις.</p>
+    <div class="pair start example">
+      <pre tabindex="0" data-name="meso_oro.glo"><span class="g-keyword">ΠΡΟΓΡΑΜΜΑ</span> Μέσος_Όρος
+<span class="g-cmt">! Υπολογίζει τον μέσο όρο τριών βαθμών</span>
+<span class="g-keyword">ΜΕΤΑΒΛΗΤΕΣ</span>
+    <span class="g-type">ΑΚΕΡΑΙΕΣ</span>: <span class="g-latin">i</span>
+    <span class="g-type">ΠΡΑΓΜΑΤΙΚΕΣ</span>: Β, Σ, ΜΟ
+<span class="g-keyword">ΑΡΧΗ</span>
+    Σ <span class="g-assign">&lt;-</span> <span class="g-num">0</span>
+    <span class="g-keyword">ΓΙΑ</span> <span class="g-latin">i</span> <span class="g-keyword">ΑΠΟ</span> <span class="g-num">1</span> <span class="g-keyword">ΜΕΧΡΙ</span> <span class="g-num">3</span>
+        <span class="g-keyword">ΓΡΑΨΕ</span> <span class="g-str">'Δώσε βαθμό:'</span>
+        <span class="g-keyword">ΔΙΑΒΑΣΕ</span> Β
+        Σ <span class="g-assign">&lt;-</span> Σ <span class="g-op">+</span> Β
+    <span class="g-keyword">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span>
+    ΜΟ <span class="g-assign">&lt;-</span> Σ <span class="g-op">/</span> <span class="g-num">3</span>
+    <span class="g-keyword">ΑΝ</span> ΜΟ <span class="g-op">&gt;=</span> <span class="g-num">10</span> <span class="g-keyword">ΤΟΤΕ</span>
+        <span class="g-keyword">ΓΡΑΨΕ</span> <span class="g-str">'Επιτυχία! Μ.Ο. ='</span>, ΜΟ
+    <span class="g-keyword">ΑΛΛΙΩΣ</span>
+        <span class="g-keyword">ΓΡΑΨΕ</span> <span class="g-str">'Αποτυχία. Μ.Ο. ='</span>, ΜΟ
+    <span class="g-keyword">ΤΕΛΟΣ_ΑΝ</span>
+<span class="g-keyword">ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ</span></pre>
+      <div>
+        <h3>Μέσος όρος τριών βαθμών</h3>
+        <p>Δομή επανάληψης <code>ΓΙΑ</code>, άθροισμα και επιλογή <code>ΑΝ</code>. Με βαθμούς 14, 17.5 και 12 η Οθόνη δείχνει:</p>
+        <pre class="result">Δώσε βαθμό:
+Β ← 14
+Δώσε βαθμό:
+Β ← 17.5
+Δώσε βαθμό:
+Β ← 12
+Επιτυχία! Μ.Ο. = 14.5</pre>
+        <a href="./" data-open="meso_oro.glo">Άνοιξε τον μέσο όρο στον διερμηνευτή</a>
+      </div>
+    </div>
+    <div class="pair start example">
+      <pre tabindex="0" data-name="fysalida.glo"><span class="g-keyword">ΠΡΟΓΡΑΜΜΑ</span> Ταξινόμηση_Φυσαλίδας
+<span class="g-cmt">! Διαβάζει Ν αριθμούς και τους ταξινομεί σε αύξουσα σειρά</span>
+<span class="g-keyword">ΣΤΑΘΕΡΕΣ</span>
+    Ν <span class="g-op">=</span> <span class="g-num">6</span>
+<span class="g-keyword">ΜΕΤΑΒΛΗΤΕΣ</span>
+    <span class="g-type">ΑΚΕΡΑΙΕΣ</span>: Π[Ν], <span class="g-latin">i</span>, <span class="g-latin">j</span>, <span class="g-latin">temp</span>
+<span class="g-keyword">ΑΡΧΗ</span>
+    <span class="g-keyword">ΓΙΑ</span> <span class="g-latin">i</span> <span class="g-keyword">ΑΠΟ</span> <span class="g-num">1</span> <span class="g-keyword">ΜΕΧΡΙ</span> Ν
+        <span class="g-keyword">ΔΙΑΒΑΣΕ</span> Π[<span class="g-latin">i</span>]
+    <span class="g-keyword">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span>
+    <span class="g-keyword">ΓΙΑ</span> <span class="g-latin">i</span> <span class="g-keyword">ΑΠΟ</span> <span class="g-num">2</span> <span class="g-keyword">ΜΕΧΡΙ</span> Ν
+        <span class="g-keyword">ΓΙΑ</span> <span class="g-latin">j</span> <span class="g-keyword">ΑΠΟ</span> Ν <span class="g-keyword">ΜΕΧΡΙ</span> <span class="g-latin">i</span> <span class="g-keyword">ΜΕ_ΒΗΜΑ</span> <span class="g-op">-</span><span class="g-num">1</span>
+            <span class="g-keyword">ΑΝ</span> Π[<span class="g-latin">j</span> <span class="g-op">-</span> <span class="g-num">1</span>] <span class="g-op">&gt;</span> Π[<span class="g-latin">j</span>] <span class="g-keyword">ΤΟΤΕ</span>
+                <span class="g-latin">temp</span> <span class="g-assign">&lt;-</span> Π[<span class="g-latin">j</span> <span class="g-op">-</span> <span class="g-num">1</span>]
+                Π[<span class="g-latin">j</span> <span class="g-op">-</span> <span class="g-num">1</span>] <span class="g-assign">&lt;-</span> Π[<span class="g-latin">j</span>]
+                Π[<span class="g-latin">j</span>] <span class="g-assign">&lt;-</span> <span class="g-latin">temp</span>
+            <span class="g-keyword">ΤΕΛΟΣ_ΑΝ</span>
+        <span class="g-keyword">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span>
+    <span class="g-keyword">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span>
+    <span class="g-keyword">ΓΡΑΨΕ</span> <span class="g-str">'Ταξινομημένοι:'</span>
+    <span class="g-keyword">ΓΙΑ</span> <span class="g-latin">i</span> <span class="g-keyword">ΑΠΟ</span> <span class="g-num">1</span> <span class="g-keyword">ΜΕΧΡΙ</span> Ν
+        <span class="g-keyword">ΓΡΑΨΕ</span> Π[<span class="g-latin">i</span>]
+    <span class="g-keyword">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span>
+<span class="g-keyword">ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ</span></pre>
+      <div>
+        <h3>Ταξινόμηση φυσαλίδας</h3>
+        <p>Διαβάζει έξι αριθμούς σε πίνακα και τους βάζει σε αύξουσα σειρά. Στην καρτέλα «Πίνακες» βλέπεις ποια στοιχεία συγκρίνονται και ποια αλλάζουν θέση. Με εισόδους 7, 3, 9, 1, 5, 2 εμφανίζει:</p>
+        <pre class="result">Ταξινομημένοι:
+1
+2
+3
+5
+7
+9</pre>
+        <a href="./" data-open="fysalida.glo">Άνοιξε τη φυσαλίδα στον διερμηνευτή</a>
+      </div>
+    </div>
+    <div class="pair start example">
+      <pre tabindex="0" data-name="ypoprogrammata.glo"><span class="g-keyword">ΠΡΟΓΡΑΜΜΑ</span> Υποπρογράμματα
+<span class="g-cmt">! Παράδειγμα με ΔΙΑΔΙΚΑΣΙΑ και αναδρομική ΣΥΝΑΡΤΗΣΗ</span>
+<span class="g-keyword">ΜΕΤΑΒΛΗΤΕΣ</span>
+    <span class="g-type">ΑΚΕΡΑΙΕΣ</span>: α, β
+<span class="g-keyword">ΑΡΧΗ</span>
+    α <span class="g-assign">&lt;-</span> <span class="g-num">3</span>
+    β <span class="g-assign">&lt;-</span> <span class="g-num">8</span>
+    <span class="g-keyword">ΚΑΛΕΣΕ</span> Αντιμετάθεση(α, β)
+    <span class="g-keyword">ΓΡΑΨΕ</span> <span class="g-str">'Μετά την αντιμετάθεση: α ='</span>, α, <span class="g-str">', β ='</span>, β
+    <span class="g-keyword">ΓΡΑΨΕ</span> <span class="g-str">'5! ='</span>, Παραγοντικό(<span class="g-num">5</span>)
+<span class="g-keyword">ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ</span>
+
+<span class="g-keyword">ΔΙΑΔΙΚΑΣΙΑ</span> Αντιμετάθεση(Χ, Ψ)
+<span class="g-keyword">ΜΕΤΑΒΛΗΤΕΣ</span>
+    <span class="g-type">ΑΚΕΡΑΙΕΣ</span>: Χ, Ψ, τ
+<span class="g-keyword">ΑΡΧΗ</span>
+    τ <span class="g-assign">&lt;-</span> Χ
+    Χ <span class="g-assign">&lt;-</span> Ψ
+    Ψ <span class="g-assign">&lt;-</span> τ
+<span class="g-keyword">ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ</span>
+
+<span class="g-keyword">ΣΥΝΑΡΤΗΣΗ</span> Παραγοντικό(ν): <span class="g-type">ΑΚΕΡΑΙΑ</span>
+<span class="g-keyword">ΜΕΤΑΒΛΗΤΕΣ</span>
+    <span class="g-type">ΑΚΕΡΑΙΕΣ</span>: ν
+<span class="g-keyword">ΑΡΧΗ</span>
+    <span class="g-keyword">ΑΝ</span> ν <span class="g-op">&lt;=</span> <span class="g-num">1</span> <span class="g-keyword">ΤΟΤΕ</span>
+        Παραγοντικό <span class="g-assign">&lt;-</span> <span class="g-num">1</span>
+    <span class="g-keyword">ΑΛΛΙΩΣ</span>
+        Παραγοντικό <span class="g-assign">&lt;-</span> ν <span class="g-op">*</span> Παραγοντικό(ν <span class="g-op">-</span> <span class="g-num">1</span>)
+    <span class="g-keyword">ΤΕΛΟΣ_ΑΝ</span>
+<span class="g-keyword">ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ</span></pre>
+      <div>
+        <h3>Διαδικασία και συνάρτηση</h3>
+        <p>Μια <code>ΔΙΑΔΙΚΑΣΙΑ</code> αντιμεταθέτει δύο τιμές και μια αναδρομική <code>ΣΥΝΑΡΤΗΣΗ</code> υπολογίζει το παραγοντικό. Εμφανίζει:</p>
+        <pre class="result">Μετά την αντιμετάθεση: α = 8 , β = 3
+5! = 120</pre>
+        <a href="./" data-open="ypoprogrammata.glo">Άνοιξε τα υποπρογράμματα στον διερμηνευτή</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Σύγκριση αλγορίθμων με το AlgoLab</h2>
+    <div class="pair">
+      <p>Το AlgoLab έχει έτοιμους αλγορίθμους ταξινόμησης, αναζήτησης και συγχώνευσης, με δεδομένα που φτιάχνονται αυτόματα. Τρέχει τους αλγορίθμους ταξινόμησης ή αναζήτησης στα ίδια δεδομένα και δείχνει σε γράφημα και πίνακα πόσες συγκρίσεις κάνει ο καθένας όσο μεγαλώνει το Ν.</p>
+      <div class="shot"><img src="img/algolab-sygkrisi.webp" width="1392" height="924" loading="lazy" alt="Γράφημα και πίνακας με τις συγκρίσεις τεσσάρων αλγορίθμων ταξινόμησης για Ν από 10 έως 200"></div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Για το μάθημα και για το διάβασμα</h2>
+    <dl class="features">
+      <div><dt>Έλεγχος πριν την εκτέλεση</dt><dd>Μηνύματα στα ελληνικά για τα λάθη, με τη γραμμή τους.</dd></div>
+      <div><dt>Γράψιμο χωρίς κόπο</dt><dd>Χρώματα, αυτόματη συμπλήρωση, εσοχές και μετατροπή σε κεφαλαία.</dd></div>
+      <div><dt>Εγχειρίδιο της ΓΛΩΣΣΑΣ</dt><dd>Ανοίγει δίπλα στον κώδικα με το F1, στη λέξη που βρίσκεσαι.</dd></div>
+      <div><dt>Τυχαίες τιμές</dt><dd>Οι ΔΙΑΒΑΣΕ γεμίζουν μόνες τους, με όρια που ορίζεις εσύ.</dd></div>
+      <div><dt>Κοινοποίηση με link</dt><dd>Ο μαθητής ανοίγει το link και βλέπει το πρόγραμμα έτοιμο για εκτέλεση.</dd></div>
+      <div><dt>Εκτύπωση και PDF</dt><dd>Κώδικας, έξοδος, πίνακας τιμών και διάγραμμα, με όνομα και τμήμα.</dd></div>
+      <div><dt>Πρόχειρο</dt><dd>Σημειώσεις και σχήματα με γραφίδα ή ποντίκι, σε δικό του παράθυρο.</dd></div>
+      <div><dt>Αρχεία .glo και .alg</dt><dd>Αποθηκεύεις τα προγράμματα στον υπολογιστή σου και τα ανοίγεις ξανά.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap faq">
+    <h2>Συχνές ερωτήσεις</h2>
+    <h3>Τρέχει και ψευδογλώσσα;</h3>
+    <p>Ναι. Εκτός από προγράμματα σε ΓΛΩΣΣΑ, εκτελεί αλγορίθμους σε ψευδογλώσσα, με <code>Αλγόριθμος</code>, <code>Δεδομένα</code> και <code>Αποτελέσματα</code>.</p>
+    <h3>Χρειάζεται internet;</h3>
+    <p>Την πρώτη φορά ναι. Μετά ανοίγει και χωρίς σύνδεση, στον ίδιο browser.</p>
+    <h3>Πού αποθηκεύονται τα προγράμματά μου;</h3>
+    <p>Στον browser σου και, αν πατήσεις «Αποθήκευση», σε αρχείο στον υπολογιστή σου. Τα προγράμματα εκτελούνται στη συσκευή σου και δεν στέλνονται σε server.</p>
+    <h3>Δουλεύει σε κινητό;</h3>
+    <p>Υπάρχει ξεχωριστή <a href="https://mobile.glossaplusplus.gr/">έκδοση για κινητά</a>, φτιαγμένη για μικρή οθόνη. Σε υπολογιστή και τάμπλετ χρησιμοποίησε την <a href="./">κανονική έκδοση</a>.</p>
+    <a class="go" href="./">Άνοιξε τον διερμηνευτή</a>
+  </section>
+</main>
+<footer class="end"><div class="wrap">
+  <p>Δημιουργός: Κωνσταντίνος Ψαρράς</p>
+  <p>Ερωτήσεις, λάθη ή ιδέες: <a href="mailto:info@glossaplusplus.gr">info@glossaplusplus.gr</a></p>
+</div></footer>
+<script type="module">
+  // το link κάθε παραδείγματος φτιάχνεται από τον κώδικα που φαίνεται στη σελίδα
+  import {makeLink} from './js/share.js';
+  for (const a of document.querySelectorAll('[data-open]')) {
+    const name = a.dataset.open;
+    a.href = await makeLink(document.querySelector(`[data-name="${name}"]`).textContent + '\n', name);
+  }
+</script>
+</body>
+</html>
