@@ -19,7 +19,6 @@ async function load() {
     pages = await r.json();
   }
 }
-export const allPages = async () => { await load(); return pages; };
 /** Στη σελίδα της λέξης, αλλιώς εκεί που είχε μείνει ο αναγνώστης. */
 export async function open(word = '') {
   await load();
