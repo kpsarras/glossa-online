@@ -10,8 +10,6 @@ import * as printing from './print.js';
 import * as manual from './manual.js';
 import * as lab from './lab.js';
 import * as share from './share.js';
-import * as mentor from './mentor.js';
-import * as mentorWindow from './mentor-window.js';
 
 const $ = id => document.getElementById(id);
 const {el} = ui;
@@ -21,10 +19,10 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem('glossa-online/' + key)); } catch { return null; } },
   set(key, value) { try { localStorage.setItem('glossa-online/' + key, JSON.stringify(value)); } catch { /* ιδιωτική περιήγηση */ } },
 };
-// Ο Μέντωρ-ΑΙ είναι σε δοκιμή: φαίνεται μόνο σε browser που άνοιξε μία φορά τη σελίδα με ?mentor (?mentor=off τον κρύβει)
-const wanted = new URLSearchParams(location.search).get('mentor');
-if (wanted !== null) store.set('trial', wanted !== 'off');
-const trial = wanted !== null ? wanted !== 'off' : !!store.get('trial');
+// ό,τι είχε αφήσει στον browser ο βοηθός που αφαιρέθηκε στις 28/12/2026 (κλειδί, ρυθμίσεις)
+for (const area of ['localStorage', 'sessionStorage']) for (const k of ['mentor', 'mentor-key', 'trial']) {
+  try { window[area].removeItem('glossa-online/' + k); } catch { /* κλειστή αποθήκη */ }
+}
 const settings = {
   theme: 'light', size: 15, decimals: -1, warnings: true, upper: true, latin: true, autoArrays: true, foldLatin: false,
   goto: false, speed: 5, flowLabels: 'ΝΑΙ/ΟΧΙ', flowLayout: 'lr', palette: innerWidth > 1250, ...store.get('settings'),
@@ -35,7 +33,6 @@ const TYPE_HINT = {'ΑΚΕΡΑΙΑ': 'ακέραιος', 'ΠΡΑΓΜΑΤΙΚΗ':
 
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
-  mentorWindow.theme(settings.theme);
   watch.theme(settings.theme);
   document.documentElement.style.setProperty('--code-size', settings.size + 'px');
   $('theme-icon').src = settings.theme === 'dark' ? 'icons/sun.svg' : 'icons/moon.svg';
@@ -95,7 +92,7 @@ const on = {
     if (error && (first || state !== 'idle')) ed.goTo(error.line);
   },
   started({arrays}) {
-    if (settings.autoArrays && arrays && !watch.isOpen('arrays') && !['arrays', 'flow', 'mentor'].includes(tab)) showTab('arrays');
+    if (settings.autoArrays && arrays && !watch.isOpen('arrays') && !['arrays', 'flow'].includes(tab)) showTab('arrays');
     else if (!arrays && tab === 'arrays') showTab('vars');
   },
   state({paused, line}) {
@@ -389,20 +386,6 @@ const actions = {
     sketchWindow = window.open('sketch.html', 'glossa-online-sketch', `popup,width=${Math.min(1100, screen.availWidth - 40)},height=${Math.min(760, screen.availHeight - 60)}`);
     if (!sketchWindow) toast('Ο browser εμπόδισε το παράθυρο του Προχείρου. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
   },
-  mentor() {
-    if (!trial) return;
-    toggleTab('mentor');
-    if (tab !== 'mentor') return;
-    if (matchMedia('(max-width:820px)').matches) $('side').scrollIntoView({block: 'end'});
-    mentor.focus();
-  },
-  'mentor-key': mentor.key,
-  'mentor-new': mentor.clear,
-  'mentor-window'() {
-    if (mentor.busy()) return toast('Περίμενε πρώτα να τελειώσει η απάντηση.');
-    if (!mentorWindow.open()) toast('Ο browser εμπόδισε το παράθυρο του Μέντωρ-ΑΙ. Επίτρεψε τα αναδυόμενα παράθυρα για αυτή τη σελίδα.');
-  },
-  'mentor-back': mentorWindow.close,
   'lab-library': () => lab.openLibrary(),
   'lab-data': () => lab.newData(),
   'lab-compare': () => lab.openCompare(),
@@ -423,7 +406,7 @@ async function act(name) {
 
 const KEYS = {
   F1: 'manual', F5: 'run', 'Shift+F5': 'stop', F7: 'check', F8: 'flow', F9: 'arrays', F10: 'step', F12: 'sketch', 'Ctrl+F10': 'run-to', 'Ctrl+O': 'open',
-  'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+Shift+H': 'mentor', 'Ctrl+L': 'lab-library', 'Ctrl+Shift+L': 'lab-data', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
+  'Ctrl+S': 'save', 'Ctrl+P': 'print', 'Ctrl+L': 'lab-library', 'Ctrl+Shift+L': 'lab-data', 'Ctrl+B': 'breakpoint', 'Ctrl+Shift+D': 'theme', 'Ctrl+Shift+P': 'palette',
 };
 addEventListener('keydown', e => {
   const key = e.key.startsWith('F') && e.key.length > 1 ? e.key : e.code.replace(/^Key/, '');       // Ctrl+S και με ελληνικό πληκτρολόγιο
@@ -486,7 +469,7 @@ manual.setup({
   },
 });
 
-const TABS = ['vars', 'trace', 'arrays', 'flow', ...(trial ? ['mentor'] : [])];
+const TABS = ['vars', 'trace', 'arrays', 'flow'];
 function showTab(name) {
   if (name !== tab) tabBefore = tab;
   tab = name;
@@ -633,11 +616,6 @@ function splitter(id, part, variable, measure, min, max) {
 }
 splitter('split-col', 'side', '--side', e => $('work').getBoundingClientRect().right - e.clientX - 12, 240, () => innerWidth * .6);
 splitter('split-row', 'console', '--console', e => $('left').getBoundingClientRect().bottom - e.clientY - 4, 110, () => innerHeight * .7);
-
-if (trial) for (const e of document.querySelectorAll('[data-trial]')) e.hidden = false;
-const mentorContext = () => ({code: ed.code(), console: ui.consoleText()});
-mentor.setup({store, context: async () => mentorContext(), pages: manual.allPages, toast, changed() {}});
-if (trial) mentorWindow.setup({context: mentorContext, dark: () => settings.theme === 'dark'});
 
 lab.setup({
   store,
