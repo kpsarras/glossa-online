@@ -54,6 +54,54 @@ class Bridge(unittest.TestCase):
                     self.assertEqual(run(fresh)[0], "done")
         self.assertIsNone(ask("data", code="ΠΡΟΓΡΑΜΜΑ Τ\n! Είσοδος: 1, 2\nΣΤΑΘΕΡΕΣ\n    Ν = 2", kind="Τυχαία", key="")["code"])
 
+    def test_values_in_runtime_error(self):
+        """Τα λάθη εκτέλεσης δείχνουν τις τιμές των μεταβλητών της εντολής."""
+        def last(names, body, inputs=()):
+            state, out, _ = run(NAME.format(names, body), inputs)
+            self.assertEqual(state, "error", out)
+            return out[-1].strip()
+        self.assertEqual(last("Σ, πλ", "Σ <- 36\nπλ <- 0\nΓΡΑΨΕ Σ / πλ"),
+                         "Εδώ: Σ = 36, πλ = 0. Η τιμή πλ = 0 μένει ίδια από τη γραμμή 6.")
+        self.assertEqual(last("Π[3], i, x", "i <- 7\nx <- 1\nΠ[i] <- x"), "Εδώ: i = 7, x = 1.")
+        self.assertEqual(last("x, i", "i <- 0\nΑΝ 5 / i > 1 ΤΟΤΕ\nx <- 1\nΤΕΛΟΣ_ΑΝ"),
+                         "Εδώ: i = 0. Η τιμή i = 0 μένει ίδια από τη γραμμή 5.")
+        self.assertIn("χωρίς να έχει πάρει τιμή", last("x, y", "ΓΡΑΨΕ x"))                  # χωρίς τιμή: μόνο το μήνυμα
+        # αναδρομή: οι τιμές είναι της κλήσης που έκανε το λάθος, όχι της τελευταίας που γύρισε
+        code = NAME.format("α", "α <- Φ(2)") + """
+ΣΥΝΑΡΤΗΣΗ Φ(ν): ΑΚΕΡΑΙΑ
+ΜΕΤΑΒΛΗΤΕΣ
+  ΑΚΕΡΑΙΕΣ: ν
+ΑΡΧΗ
+ΑΝ ν = 0 ΤΟΤΕ
+Φ <- 0
+ΑΛΛΙΩΣ
+Φ <- ν DIV Φ(ν - 1)
+ΤΕΛΟΣ_ΑΝ
+ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ"""
+        self.assertEqual(run(code)[1][-1].strip(), "Εδώ: ν = 1.")
+
+    def test_flood_pauses(self):
+        """Πάρα πολλή έξοδος: παύση με τη γραμμή του βρόχου, και η «Συνέχεια» προχωρά έως τη δεκαπλάσια."""
+        def flood(body):
+            s = Session()
+            self.assertTrue(json.loads(s.start(NAME.format("i, k", body)))["ok"])
+            n = 0
+            while True:
+                r = json.loads(s.advance(10**9, 1000, []))
+                n += sum(x[1] == "normal" for x in r["out"])
+                if r["state"] != "step":
+                    return s, r, n
+        s, r, n = flood("i <- 1\nΟΣΟ i <= 10 ΕΠΑΝΑΛΑΒΕ\nΓΡΑΨΕ i\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")
+        self.assertEqual((r["state"], n, r["loop"]["line"], r["loop"]["printed"]), ("flood", 10000, 6, 10000))
+        self.assertIn("ατέρμονος", r["loop"]["text"])
+        r = json.loads(s.advance(100, 1000, []))
+        self.assertEqual(r["state"], "step")
+        self.assertTrue(r["out"])
+        # χωρίς προειδοποίηση: η ΜΕΧΡΙΣ_ΟΤΟΥ και όχι η ΓΙΑ που είναι μέσα της
+        r = flood("i <- 1\nΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ\ni <- i + 2\nΓΙΑ k ΑΠΟ 1 ΜΕΧΡΙ 5\nΓΡΑΨΕ k\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\nΜΕΧΡΙΣ_ΟΤΟΥ i = 10")[1]
+        self.assertEqual((r["state"], r["loop"]["line"]), ("flood", 6))
+        self.assertEqual(flood("ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 9000\nΓΡΑΨΕ i\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")[1]["state"], "done")
+
     def test_manual(self):
         pages = json.loads((ROOT / "data/manual.json").read_text("utf-8"))
         words = json.loads((ROOT / "data/language.json").read_text("utf-8"))["manualWords"]
@@ -118,7 +166,7 @@ class Bridge(unittest.TestCase):
                 "Φ <- Φ(ν + 1)\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ")
         state, out, _ = run(code)
         self.assertEqual(state, "error")
-        self.assertIn("αναδρομή", out[-1])
+        self.assertIn("αναδρομή", out[-2])
 
     def test_automatic_and_random_input(self):
         state, out, _ = run("! Είσοδος: 4, 6\n" + NAME.format("α, β", "ΔΙΑΒΑΣΕ α, β\nΓΡΑΨΕ α + β"))

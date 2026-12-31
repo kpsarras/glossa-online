@@ -3,6 +3,7 @@
 Τρέχει μέσα σε Web Worker (js/worker.js). Ο φάκελος app/ έρχεται αυτούσιος από την έκδοση Windows
 (tools/sync_core.py)· ό,τι χρειάζεται μόνο η online έκδοση γράφεται εδώ. Κάθε συνάρτηση επιστρέφει JSON.
 """
+import dataclasses
 import json
 import random
 import re
@@ -15,6 +16,7 @@ from app.arrays import ArrayInsight, changed_positions
 from app.coach import find_tips
 from app.glossa import (GlossaError, GlossaRuntimeError, InputRequest, Interpreter, OutputEvent, StepEvent,
                         analyze, interpreter, parse)
+from app.glossa import ast as A
 from app.glossa.analyzer import Diagnostic
 from app.markers import _norm, auto_inputs, eval_bound, regions
 from app.trace import OUTPUT_KEY, TraceRecorder, array_text, value_text
@@ -24,6 +26,8 @@ sys.set_int_max_str_digits(0)         # π.χ. ΓΡΑΨΕ με πολύ μεγά
 sys.setrecursionlimit(20000)          # όπως στο main.py των Windows (αναδρομικές συναρτήσεις)
 
 RANDOM_INPUT_LIMIT = 2000
+OUTPUT_PAUSE = 10_000                 # τόσες γραμμές εξόδου: παύση, μάλλον ατέρμονος βρόχος (με «Συνέχεια» δεκαπλασιάζεται)
+VALUES_SHOWN = 6                      # πόσες μεταβλητές αναφέρει ένα λάθος εκτέλεσης
 CELLS_1D = 300                        # πόσα κελιά πίνακα στέλνουμε στη σελίδα (μεγαλύτεροι: «παράθυρο»)
 ROWS_2D, COLS_2D = 60, 30
 TYPE_NAMES = {"ΑΚΕΡΑΙΑ": "Ακέραια", "ΠΡΑΓΜΑΤΙΚΗ": "Πραγματική", "ΧΑΡΑΚΤΗΡΑΣ": "Χαρακτήρας", "ΛΟΓΙΚΗ": "Λογική"}
@@ -45,6 +49,52 @@ def _window(size, limit, active):
 def _finite(v):
     """Αριθμός για τις ράβδους (το JSON δεν έχει άπειρο ούτε τεράστιους ακεραίους)."""
     return float(v) if interpreter.is_number(v) and abs(v) < 1e300 else None
+
+
+def _names(node, line):
+    """Οι μεταβλητές (Name, Index) μιας εντολής στη γραμμή line, χωρίς το σώμα της (εντολές μέσα σε ΑΝ, βρόχους κ.λπ.)."""
+    if isinstance(node, (list, tuple)):
+        for x in node:
+            yield from _names(x, line)
+    elif dataclasses.is_dataclass(node):
+        if isinstance(node, (A.Name, A.Index)) and node.line == line:
+            yield node
+        if isinstance(node, A.Assign) or isinstance(node, A.Read):       # ο στόχος δεν διαβάζεται, μόνο οι δείκτες του
+            targets = [node.target] if isinstance(node, A.Assign) else node.targets
+            yield from _names([t.indices for t in targets if isinstance(t, A.Index)], line)
+            yield from _names(getattr(node, "expr", None), line)
+            return
+        if isinstance(node, A.If):
+            yield from _names([cond for cond, _, _ in node.branches], line)
+            return
+        for f in dataclasses.fields(node):
+            if f.name not in ("body", "else_body"):
+                yield from _names(getattr(node, f.name), line)
+
+
+def _divisors(node):
+    """Οι διαιρέτες που είναι σκέτη μεταβλητή."""
+    if isinstance(node, (list, tuple)):
+        for x in node:
+            yield from _divisors(x)
+    elif dataclasses.is_dataclass(node):
+        if isinstance(node, A.Binary) and node.op in ("/", "DIV", "MOD") and isinstance(node.right, A.Name):
+            yield node.right
+        for f in dataclasses.fields(node):
+            if f.name not in ("body", "else_body"):
+                yield from _divisors(getattr(node, f.name))
+
+
+def _loops(stmts, line):
+    """Οι επαναλήψεις που περιέχουν τη γραμμή, από έξω προς τα μέσα."""
+    if isinstance(stmts, (list, tuple)):
+        for x in stmts:
+            yield from _loops(x, line)
+    elif dataclasses.is_dataclass(stmts):
+        if isinstance(stmts, (A.For, A.While, A.Repeat)) and stmts.line <= line <= stmts.end_line:
+            yield stmts
+        for name in ("branches", "else_body", "cases", "body"):
+            yield from _loops(getattr(stmts, name, None), line)
 
 
 class Session:
@@ -211,6 +261,8 @@ class Session:
         self.asking = None
         self.random_count = 0
         self.run_spec = self.spec          # ο «Έλεγχος» στη μέση της εκτέλεσης δεν την αλλάζει
+        self.printed, self.output_pause = 0, OUTPUT_PAUSE
+        self.endless = [m for m in marks if "ατέρμονος" in m["message"] or "δεν θα τελειώσει" in m["message"]]
         self.queue = auto_inputs(code) or []
         self.random = random_inputs and not self.queue
         out.append([f"▶ Εκτέλεση: {program.main.text}", "info", True])
@@ -229,7 +281,7 @@ class Session:
             self.random, self.random_count = True, 0
 
     def advance(self, max_steps, ms, breakpoints, run_to=0):
-        """Προχωρά έως max_steps εντολές ή ms χιλιοστά. state: step, break, input, done, error."""
+        """Προχωρά έως max_steps εντολές ή ms χιλιοστά. state: step, break, input, flood (πάρα πολλή έξοδος), done, error."""
         out, steps = [], 0
         bps = set(breakpoints)
         end = time.monotonic() + ms / 1000
@@ -255,6 +307,11 @@ class Session:
                 elif isinstance(event, OutputEvent):
                     out.append([event.text, "normal", False])
                     self.recorder.on_output(event.text)
+                    self.printed += 1
+                    if self.printed >= self.output_pause:
+                        state, extra = "flood", {"loop": self._loop()}
+                        self.output_pause *= 10
+                        break
                 elif isinstance(event, InputRequest):
                     value = self._automatic(event, out)
                     if value is None:
@@ -271,10 +328,55 @@ class Session:
             elif isinstance(e, OverflowError):
                 e = GlossaRuntimeError("Ο αριθμός είναι πολύ μεγάλος.", self.event.line if self.event else None)
             state, extra = "error", {"marks": [self._mark(e.line, "error", e.message)]}
-            out += self._error(e)
+            out += self._error(e) + self._values(e)
         if state in ("done", "error"):
             self._finish()
         return json.dumps({"state": state, "out": out, "line": self.event.line if self.event else None, **extra})
+
+    def _loop(self):
+        """Σε ποια επανάληψη βρίσκεται η εκτέλεση: {printed, line, text}. line: None αν δεν είναι μέσα σε επανάληψη."""
+        loops = list(_loops(self.event.frame.block.body, self.event.line))       # μόνο στο τμήμα που τρέχει τώρα
+        warned = next((m for m in self.endless for s in loops if s.line <= m["line"] <= s.end_line), None)
+        if warned:
+            return {"printed": self.printed, "line": warned["line"], "text": warned["message"]}
+        # οι ΓΙΑ τελειώνουν πάντα: πιο πιθανή είναι η πιο κοντινή ΟΣΟ ή ΜΕΧΡΙΣ_ΟΤΟΥ
+        loop = next((s for s in reversed(loops) if not isinstance(s, A.For)), loops[-1] if loops else None)
+        text = "" if loop is None or isinstance(loop, A.For) else "Έλεγξε αν η συνθήκη της επανάληψης μπορεί να αλλάξει κάποια στιγμή."
+        return {"printed": self.printed, "line": loop.line if loop else None, "text": text}
+
+    def loop(self):
+        """Το ίδιο, για πρόγραμμα που τρέχει πολλή ώρα χωρίς να γράφει."""
+        return json.dumps(self._loop() if self.runner is not None and self.event else {"line": None, "text": "", "printed": 0})
+
+    def _values(self, e):
+        """Με ποιες τιμές έγινε το λάθος: «Εδώ: Σ = 36, πλ = 0.»"""
+        frame = stmt = None
+        tb = e.__traceback__
+        while tb:                                          # η πιο εσωτερική εντολή που εκτελούσε ο διερμηνευτής
+            if tb.tb_frame.f_code is Interpreter.exec.__code__:
+                frame, stmt = tb.tb_frame.f_locals["frame"], tb.tb_frame.f_locals["s"]
+            tb = tb.tb_next
+        if frame is None or not e.line:
+            return []
+        shown = {}
+        for n in _names(stmt, e.line):
+            var = frame.vars.get(n.name)
+            if var is None or var.dims or var.value is None:
+                continue                                   # για όποια δεν έχει τιμή το λέει ήδη το μήνυμα
+            text = value_text(var.value)
+            if isinstance(var.value, str):
+                text = f"'{text}'"
+            shown.setdefault(var.text, text if len(text) <= 40 else text[:40] + "…")
+        if not shown:
+            return []
+        text = "    Εδώ: " + ", ".join(f"{n} = {v}" for n, v in list(shown.items())[:VALUES_SHOWN]) + "."
+        zero = next((n.name for n in _divisors(stmt) if n.line == e.line and n.name in frame.vars
+                     and frame.vars[n.name].value == 0), None) if "με το μηδέν" in e.message else None
+        if zero and not self.recorder.truncated:
+            row = next((r for r in reversed(self.recorder.rows) if (frame.block.name, zero) in r.changes), None)
+            if row and not frame.vars[zero].is_const:
+                text += f" Η τιμή {frame.vars[zero].text} = 0 μένει ίδια από τη γραμμή {row.line}."
+        return [[text, "info", False]]
 
     def _automatic(self, event, out):
         if self.queue:
