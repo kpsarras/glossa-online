@@ -729,8 +729,10 @@ ed.createEditor($('editor'), {
 });
 // Μόνο σε κινητά: τα τάμπλετ έχουν μικρή πλευρά 600 και πάνω.
 const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
-if (share.isLink(location.hash)) $('phone').querySelector('a').hash = location.hash;        // το ίδιο πρόγραμμα, εκεί
-$('phone').hidden = !phone || !share.isLink(location.hash) && !!store.get('phone-closed');
+// Όποιος ανοίγει link πηγαίνει κατευθείαν εκεί, με το ίδιο πρόγραμμα, εκτός αν έχει κλείσει το μήνυμα (θέλει αυτή τη σελίδα).
+$('phone').hidden = !phone || !!store.get('phone-closed');
+const leaving = !$('phone').hidden && share.isLink(location.hash);
+if (leaving) location.replace($('phone').querySelector('a').href + location.hash);
 const draft = store.get('draft');
 ui.resetPanels();
 startWorker();
@@ -741,7 +743,7 @@ renderPalette();
 applySettings();
 setState('idle');
 showLinked();
-openLink();
+if (!leaving) openLink();
 $('version').textContent = `Διερμηνευτής ${L.version} · ${L.author}`;
 addEventListener('pagehide', remember);
 
