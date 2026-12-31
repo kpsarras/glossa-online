@@ -103,6 +103,7 @@ const on = {
     setState(paused ? 'paused' : 'running');
   },
   view: data => ui.update(data),
+  loop: showLoop,
   ask({ask}) {
     asking = ask;
     if (hidden.console) setHidden('console', false);           // εκεί γράφεται η τιμή
@@ -131,6 +132,7 @@ const on = {
 let lastLine = null;
 
 function setState(s) {
+  if (s !== state) $('loop').hidden = true;             // συνέχεια, βήμα, διακοπή
   state = s;
   flowPage.run();
   watch.run();
@@ -147,6 +149,22 @@ function setState(s) {
   $('message').textContent = {paused: 'F10 βήμα · F5 συνέχεια · Shift+F5 διακοπή', input: 'Γράψε την τιμή στην Οθόνη και πάτα Enter', running: '', idle: ''}[s];
 }
 const button = act => document.querySelector(`.toolbar [data-act="${act}"]`);
+
+/** Μάλλον ατέρμονος βρόχος: η εκτέλεση σταμάτησε από την πολλή έξοδο, ή τρέχει πολλή ώρα χωρίς να γράφει τίποτα. */
+let loopLine = null;
+function showLoop({loop, paused}) {
+  if (hidden.console) setHidden('console', false);
+  loopLine = loop.line;
+  $('loop-title').textContent = paused ? `Σταμάτησα στις ${loop.printed.toLocaleString('el-GR')} γραμμές εξόδου. Μάλλον είναι ατέρμονος βρόχος.`
+    : 'Τρέχει αρκετή ώρα χωρίς να γράφει τίποτα. Μήπως είναι ατέρμονος βρόχος;';
+  $('loop-text').textContent = !loop.line ? '' : `Γραμμή ${loop.line}: ` + (loop.text || 'εδώ είναι η επανάληψη που εκτελείται.');
+  $('loop-line').hidden = !loop.line;
+  $('loop-line').textContent = `Δείξε τη γραμμή ${loop.line}`;
+  $('loop-go').textContent = paused ? 'Συνέχεια' : 'Άσ’ το να τρέξει';
+  $('loop').hidden = false;
+}
+$('loop-line').onclick = () => ed.goTo(loopLine);
+$('loop-go').onclick = () => { $('loop').hidden = true; if (state === 'paused') actions.run(); };
 
 function begin(extra = {}) {
   ui.clearConsole();
@@ -170,20 +188,22 @@ function hideAsk(text) {
 }
 
 // ================= αρχεία =================
-let file = {name: null, handle: null}, saved = '';
+// mine: δουλειά του χρήστη (αποθηκευμένη ή ανοιγμένη από αρχείο) και όχι έτοιμος κώδικας που άνοιξε και δεν άλλαξε
+let file = {name: null, handle: null, mine: false}, saved = '';
 const modified = () => ed.code() !== saved;
 
-function load(text, name = null, handle = null, select) {
+function load(text, name = null, handle = null, {select, mine = false, first = false} = {}) {
   if (state !== 'idle') { toast('Πρώτα διάκοψε την εκτέλεση (Esc).'); return; }
-  const lost = modified() && ed.code().trim() && ed.code() !== PROGRAM;
-  file = {name, handle};
+  const old = ed.code(), oldTitle = titleOf(old, file.name);
+  const kept = !first && old !== text && keepOwn();
+  file = {name, handle, mine};
   saved = text;
-  ed.setCode(text, select);
+  ed.setCode(text, select, first);
   ui.clearConsole();
-  ui.resetPanels('Η εκτέλεση δεν έχει ξεκινήσει.');
+  ui.resetPanels();
   title();
   ed.focusEditor();
-  if (lost) toast('Ο προηγούμενος κώδικας επιστρέφει με Ctrl+Z.');
+  if (kept) toast(`Το «${oldTitle}» κρατήθηκε στο «Νέο → Τα προγράμματά μου».`);
 }
 function title() {
   const code = ed.code();
@@ -196,14 +216,14 @@ async function save() {
   const code = ed.code();
   const r = await files.saveFile(code, file.name ?? files.suggestedName(code, ed.isAlg()), file.handle);
   if (!r) return;
-  file = {name: r.name, handle: r.handle};
+  file = {name: r.name, handle: r.handle, mine: true};
   saved = code;
   title();
   remember();
   toast((r.downloaded ? 'Κατέβηκε στις Λήψεις' : 'Αποθηκεύτηκε') +
     (r.ansi ? '.' : ' σε UTF-8: έχει χαρακτήρες (π.χ. ←) που ο παλιός Διερμηνευτής της ΓΛΩΣΣΑΣ δεν διαβάζει.'));
 }
-const remember = () => store.set('draft', {code: ed.code(), name: file.name, saved});
+const remember = () => store.set('draft', {code: ed.code(), name: file.name, saved, mine: file.mine});
 let draftTimer;
 
 // ================= κοινοποίηση με link =================
@@ -216,15 +236,6 @@ async function openShare() {
   $('share-note').textContent = link.length > share.LONG
     ? `Το link είναι μεγάλο (${link.length.toLocaleString('el')} χαρακτήρες) και κάποιες εφαρμογές ίσως το κόψουν. Αν δεν ανοίξει, στείλε το πρόγραμμα ως αρχείο.`
     : 'Ο κώδικας βρίσκεται μέσα στο ίδιο το link και δεν ανεβαίνει πουθενά. Αν αλλάξεις το πρόγραμμα, φτιάξε νέο link.';
-  const list = share.kept(store);
-  $('kept').hidden = !list.length;
-  $('kept-list').replaceChildren(...list.map(k => {
-    const b = el('button', '', titleOf(k.code, k.name));
-    b.type = 'button';
-    b.append(el('span', 'sub', new Date(k.time).toLocaleString('el-GR', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'})));
-    b.onclick = () => { $('share').close(); restore(k); };
-    return b;
-  }));
   $('share').showModal();
   $('share-link').select();
 }
@@ -235,8 +246,9 @@ $('share-copy').onclick = async () => {
 $('share-send').onclick = () => navigator.share({title: titleOf(ed.code(), file.name) + ' · Glossa++', url: $('share-link').value}).catch(() => { /* το ακύρωσε */ });
 
 /** Κρατά ό,τι υπάρχει στον επεξεργαστή, αν είναι δουλειά του χρήστη. Επιστρέφει τον κώδικα που κρατήθηκε. */
-function keepOwn() {
+function keepOwn(pristine = false) {                  // pristine: και έτοιμος κώδικας που δεν άλλαξε
   const code = ed.code();
+  if (!pristine && !modified() && !file.mine) return null;
   if (!code.trim() || code === PROGRAM || code === ALGORITHM || code === store.get('linked')?.code) return null;
   return share.keep(store, {code, name: file.name}) ? code : null;
 }
@@ -253,7 +265,7 @@ async function openLink() {
   catch (e) { console.warn(e); return toast('Το link δεν είναι ολόκληρο και δεν άνοιξε. Ζήτησε να σου το ξαναστείλουν.'); }
   await idle();
   if (shared.code === ed.code()) return;
-  const own = keepOwn() ?? (ed.code() === store.get('linked')?.code ? store.get('linked').own : null);
+  const own = keepOwn(true) ?? (ed.code() === store.get('linked')?.code ? store.get('linked').own : null);
   load(shared.code, shared.name);
   store.set('linked', {code: shared.code, title: titleOf(shared.code, shared.name), own});
   remember();
@@ -264,10 +276,62 @@ async function restore(item) {
   keepOwn();
   share.forget(store, item.code);
   store.set('linked', null);
-  load(item.code, item.name);
+  load(item.code, item.name, null, {mine: true});
   remember();
   showLinked();
 }
+
+// ================= «Τα προγράμματά μου» =================
+const when = time => new Date(time).toLocaleString('el-GR', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'});
+function programButton(k) {
+  const b = el('button', 'program');
+  b.type = 'button';
+  b.append(el('span', '', titleOf(k.code, k.name)), el('span', 'sub', when(k.time)));
+  b.title = k.code.split('\n').slice(0, 12).join('\n');
+  b.onclick = () => { $('programs').close(); restore(k); };
+  return b;
+}
+function openPrograms() {
+  const list = share.kept(store);
+  $('programs-none').hidden = !!list.length;
+  $('programs-list').replaceChildren(...list.map(k => {
+    const row = el('div', 'program-row'), del = el('button', 'mini', '✕');
+    del.type = 'button';
+    del.title = 'Διαγραφή';
+    del.setAttribute('aria-label', 'Διαγραφή: ' + titleOf(k.code, k.name));
+    del.onclick = () => {
+      share.forget(store, k.code);
+      const back = el('button', 'mini', 'Αναίρεση');
+      back.type = 'button';
+      back.onclick = () => { share.unforget(store, k); openPrograms(); };
+      row.replaceChildren(el('span', 'sub grow', `Το «${titleOf(k.code, k.name)}» διαγράφηκε.`), back);
+      back.focus();
+      ui.refresh();
+    };
+    row.append(programButton(k), del);
+    return row;
+  }));
+  if (!$('programs').open) $('programs').showModal();
+  ui.refresh();
+}
+/** Κάτω από το «Η εκτέλεση δεν έχει ξεκινήσει»: τα τελευταία προγράμματα, ή από πού να ξεκινήσει όποιος έρχεται πρώτη φορά. */
+ui.onStart(() => {
+  const list = share.kept(store), fresh = [PROGRAM, ALGORITHM].includes(ed.code());
+  const box = el('div', 'start');
+  if (list.length) {
+    box.append(el('h3', '', 'Τα προγράμματά μου'), ...list.slice(0, 5).map(programButton));
+    const all = el('button', 'mini', `Όλα (${list.length})…`);
+    all.onclick = openPrograms;
+    box.append(all);
+  } else if (fresh) {
+    const step = (text, sub, run) => { const b = el('button', 'program'); b.append(el('span', '', text), el('span', 'sub', sub)); b.onclick = run; return b; };
+    box.append(el('h3', '', 'Πρώτη φορά εδώ;'),
+      step('Δες ένα έτοιμο πρόγραμμα', 'Μέσος Όρος', async () => { await openExample('meso_oro.glo'); toast('Πάτα «Εκτέλεση» και δώσε τρεις βαθμούς.'); }),
+      step('Άνοιξε δικό σου αρχείο', '.glo ή .alg', () => act('open')),
+      step('Διάβασε το εγχειρίδιο', 'F1', () => act('manual')));
+  }
+  return box.childElementCount ? box : null;
+});
 function showLinked() {
   const l = store.get('linked'), own = !!l?.own && share.kept(store).some(k => k.code === l.own);
   $('linked').hidden = !l || !!l.hidden;
@@ -285,11 +349,12 @@ function toast(text) {
 
 // ================= ενέργειες =================
 const actions = {
-  'new-program': () => load(PROGRAM, null, null, [10, 10 + 'Νέο_πρόγραμμα'.length]),
-  'new-algorithm': () => load(ALGORITHM, null, null, [11, 16]),
+  'new-program': () => load(PROGRAM, null, null, {select: [10, 10 + 'Νέο_πρόγραμμα'.length]}),
+  'new-algorithm': () => load(ALGORITHM, null, null, {select: [11, 16]}),
+  programs: openPrograms,
   async open() {
     const f = await files.openFile($('file'));
-    if (f) load(f.text, f.name, f.handle);
+    if (f) load(f.text, f.name, f.handle, {mine: true});
   },
   save,
   print: () => printing.open(),
@@ -551,9 +616,10 @@ function renderPalette() {
 }
 $('palette-search').oninput = renderPalette;
 
+const openExample = async name => load(await (await fetch('examples/' + name)).text(), name);
 for (const x of L.examples) {
   const b = el('button', '', x.title + (x.algorithm ? ' (αλγόριθμος)' : ''));
-  b.onclick = async () => load(await (await fetch('examples/' + x.file)).text(), x.file);
+  b.onclick = () => openExample(x.file);
   $('menu-examples').append(b);
 }
 
@@ -634,7 +700,7 @@ lab.setup({
     if (state !== 'idle') { actions.stop(); while (state !== 'idle') await new Promise(r => setTimeout(r, 30)); }
     ed.setCode(code);
     ui.clearConsole();
-    ui.resetPanels('Η εκτέλεση δεν έχει ξεκινήσει.');
+    ui.resetPanels();
     toast('Νέα δεδομένα στη γραμμή «! Είσοδος».');
   },
 });
@@ -661,13 +727,14 @@ ed.createEditor($('editor'), {
   cursor(head) { const p = ed.position(head); $('position').textContent = `Γραμμή ${p.line}, Στήλη ${p.column}`; },
   breakpoints: () => post('breakpoints', {lines: ed.breakpointLines()}),
 });
-// Μόνο σε κινητά: τα τάμπλετ έχουν μικρή πλευρά 600 και πάνω. Όποιος ήρθε από link θέλει το πρόγραμμα του link, που ανοίγει εδώ.
+// Μόνο σε κινητά: τα τάμπλετ έχουν μικρή πλευρά 600 και πάνω.
 const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
-$('phone').hidden = !phone || share.isLink(location.hash) || !!store.get('phone-closed');
+if (share.isLink(location.hash)) $('phone').querySelector('a').hash = location.hash;        // το ίδιο πρόγραμμα, εκεί
+$('phone').hidden = !phone || !share.isLink(location.hash) && !!store.get('phone-closed');
 const draft = store.get('draft');
-ui.resetPanels('Η εκτέλεση δεν έχει ξεκινήσει.');
+ui.resetPanels();
 startWorker();
-load(draft?.code ?? PROGRAM, draft?.name ?? null, null, draft ? undefined : [10, 10 + 'Νέο_πρόγραμμα'.length]);
+load(draft?.code ?? PROGRAM, draft?.name ?? null, null, {first: true, mine: draft?.mine ?? !!draft, select: draft ? undefined : [10, 10 + 'Νέο_πρόγραμμα'.length]});
 if (draft) { saved = draft.saved; title(); }
 showTab('vars');
 renderPalette();
@@ -684,6 +751,6 @@ addEventListener('drop', async e => {
   if (!f) return;
   e.preventDefault();
   const r = await files.readFile(f);
-  load(r.text, r.name);
+  load(r.text, r.name, null, {mine: true});
 });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

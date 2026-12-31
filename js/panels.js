@@ -20,6 +20,7 @@ export function flush() {
   if (!queue.length) return;
   const skip = Math.max(0, queue.length - MAX_LINES);
   count += skip;
+  widen(count + queue.length - skip);
   const f = document.createDocumentFragment();
   for (const l of queue.slice(skip)) f.append(lineElement(l));
   queue = [];
@@ -36,7 +37,9 @@ export function write(lines, after) {
   const go = () => { if (!done) { done = true; after(); } };
   setTimeout(() => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 500); }, 20);       // 500: καρτέλα στο παρασκήνιο
 }
-export function clearConsole() { queue = []; count = 0; waitLine = null; box.replaceChildren(); }
+/** Η στήλη με τους αριθμούς γραμμών φαρδαίνει όταν δεν χωρούν (100.000 και πάνω). */
+function widen(n) { box.style.setProperty('--digits', Math.max(5, String(n).length)); }
+export function clearConsole() { widen(0); queue = []; count = 0; waitLine = null; box.replaceChildren(); }
 export const consoleText = () => [...box.children].map(d => d.textContent).join('\n');
 export function startWait(name) {
   flush();
@@ -55,14 +58,17 @@ export function endWait(text) {
 // ================= δεδομένα από τον διερμηνευτή =================
 const onlyChanges = $('only-changes'), direction = $('arrays-direction'), bars = $('arrays-bars');
 const trace = traceView($('trace'), onlyChanges);
-let view = {}, lastVars = new Map(), dirty = false, listener = () => {};
+let view = {}, lastVars = new Map(), dirty = false, listener = () => {}, start = () => null;
 onlyChanges.onchange = () => { trace.redraw(); refresh(); };
 direction.onchange = bars.onchange = refresh;
 /** Ό,τι έρχεται από τον διερμηνευτή πηγαίνει και στα παράθυρα (watch-window.js): f('reset') ή f('update', δεδομένα). */
 export function onData(f) { listener = f; }
+/** Τι δείχνει η καρτέλα «Μεταβλητές» πριν από την εκτέλεση, κάτω από το μήνυμα: f() → στοιχείο ή null. */
+export function onStart(f) { start = f; }
 /** Όλα όσα χρειάζεται ένα παράθυρο που μόλις άνοιξε. */
 export const snapshot = () => ({trace: trace.all(), arrays: view.arrays, options: {only: onlyChanges.checked, direction: direction.value, bars: bars.checked}});
-export function resetPanels(message) {
+export const NOT_STARTED = 'Η εκτέλεση δεν έχει ξεκινήσει.';
+export function resetPanels(message = NOT_STARTED) {
   trace.reset();
   view = {message};
   lastVars = new Map();
@@ -89,7 +95,7 @@ const empty = text => el('p', 'empty', text);
 // ================= μεταβλητές =================
 function renderVars() {
   const p = $('panel-vars');
-  if (!view.vars) { p.replaceChildren(empty(view.message)); return; }
+  if (!view.vars) { p.replaceChildren(empty(view.message), ...[view.message === NOT_STARTED && start()].filter(Boolean)); return; }
   const {frame, stack, line, rows} = view.vars;
   const info = el('p', 'stack');
   info.append(el('b', '', 'Κλήσεις: '), stack.join(' → ') + (line ? `  ·  γραμμή ${line}` : ''));

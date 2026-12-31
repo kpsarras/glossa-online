@@ -3,12 +3,13 @@
 import {loadPyodide} from '../vendor/pyodide/pyodide.mjs';
 import {FLOW_FONTS} from './fonts.js';
 
+const QUIET_MS = 10_000;           // τρέχει τόση ώρα χωρίς να γράφει ή να ρωτά τίποτα: ίσως ατέρμονος βρόχος
 const DELAYS = {1: 1500, 2: 1000, 3: 700, 4: 450, 5: 300, 6: 180, 7: 100, 8: 50, 9: 15};   // όπως στα Windows
 const MAX_SPEED = 10, SLICE_MS = 40, MAX_UNREAD = 3;
 
 let session, timer = null, speed = 5, breakpoints = [], runTo = 0;
 let active = false, paused = false, waiting = false, single = false;
-let unread = 0, lastTrace = 0;
+let unread = 0, lastTrace = 0, quietFrom = 0;
 
 const send = (type, data = {}) => postMessage({type, ...data});
 const view = finished => send('view', JSON.parse(session.view(finished)));
@@ -51,7 +52,7 @@ function tick() {
   if (unread >= MAX_UNREAD) return schedule(20);        // η σελίδα δεν πρόλαβε να δείξει την προηγούμενη έξοδο
   const full = speed === MAX_SPEED && !single;
   const r = JSON.parse(session.advance(full ? 1e9 : 1, SLICE_MS, breakpoints, runTo));
-  if (r.out.length) { unread++; send('out', {lines: r.out}); }
+  if (r.out.length) { unread++; quietFrom = Date.now(); send('out', {lines: r.out}); }
   if (r.state === 'done' || r.state === 'error') {
     if (r.marks) send('marks', {marks: r.marks});
     return finish(r.state);
@@ -60,6 +61,17 @@ function tick() {
     waiting = true;
     view('');
     return send('ask', {ask: r.ask});
+  }
+  if (r.state === 'flood') {
+    single = false;
+    paused = true;
+    view('');
+    send('state', {running: true, paused: true, line: r.line});
+    return send('loop', {loop: r.loop, paused: true});
+  }
+  if (full && Date.now() - quietFrom > QUIET_MS) {
+    quietFrom = Infinity;                               // μία φορά σε κάθε εκτέλεση
+    send('loop', {loop: JSON.parse(session.loop()), paused: false});
   }
   if (r.state === 'break' || single) {
     if (r.state === 'break') runTo = 0;
@@ -90,7 +102,7 @@ const actions = {
     send('out', {lines: r.out, top: !r.ok});
     send('marks', {marks: r.marks, first: !r.ok});
     if (!r.ok) return send('finished', {state: 'check'});
-    active = true; paused = waiting = false; single = !!m.step;
+    active = true; paused = waiting = false; single = !!m.step; quietFrom = Date.now();
     send('started', {arrays: r.arrays});
     send('state', {running: true, paused: false, line: null});
     tick();
@@ -98,7 +110,7 @@ const actions = {
   resume(m) {
     if (!active || waiting) return;
     if (m.runTo) runTo = m.runTo;
-    paused = false;
+    paused = false; quietFrom = Date.now();
     send('state', {running: true, paused: false, line: null});
     next();
   },
@@ -116,12 +128,12 @@ const actions = {
   input({value, all}) {
     if (!active || !waiting) return;
     waiting = false;
-    session.give(value, all);
+    session.give(value, all); quietFrom = Date.now();
     tick();
   },
   random() { send('random', {value: session.random_for_input()}); },
   stop() { if (active) { session.close(); finish('stopped'); } },
-  speed(m) { speed = m.speed; if (active && !paused && !waiting) { clearTimeout(timer); next(); } },
+  speed(m) { speed = m.speed; quietFrom = Date.now(); if (active && !paused && !waiting) { clearTimeout(timer); next(); } },
   breakpoints(m) { breakpoints = m.lines; },
   read() { unread = Math.max(0, unread - 1); },
 };

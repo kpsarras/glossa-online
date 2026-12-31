@@ -340,13 +340,14 @@ export function createEditor(parent, on) {
   return view;
 }
 
-/** Νέος κώδικας (άνοιγμα, παράδειγμα): καθαρό ιστορικό αναίρεσης δεν χρειάζεται, το Ctrl+Z φέρνει πίσω τον προηγούμενο. */
-export function setCode(text, select) {
+/** Νέος κώδικας (άνοιγμα, παράδειγμα): καθαρό ιστορικό αναίρεσης δεν χρειάζεται, το Ctrl+Z φέρνει πίσω τον προηγούμενο.
+    first: ο πρώτος κώδικας της σελίδας δεν αναιρείται, αλλιώς το Ctrl+Z θα άδειαζε τον επεξεργαστή. */
+export function setCode(text, select, first = false) {
   view.dispatch({
     changes: {from: 0, to: view.state.doc.length, insert: text},
     selection: select ? EditorSelection.range(...select) : {anchor: 0},
     effects: [setMarks.of([]), setExec.of(null), clearBps.of(null), EditorView.scrollIntoView(0)],
-    annotations: [Transaction.userEvent.of('load'), isolateHistory.of('full')],
+    annotations: [Transaction.userEvent.of('load'), first ? Transaction.addToHistory.of(false) : isolateHistory.of('full')],
   });
   handlers.breakpoints?.();
 }

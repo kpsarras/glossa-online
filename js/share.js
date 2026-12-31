@@ -1,6 +1,6 @@
 // Κοινοποίηση με link: ο κώδικας μπαίνει συμπιεσμένος μέσα στο ίδιο το link, μετά το #, οπότε δεν στέλνεται σε server.
 // #p= συμπιεσμένο, #t= χωρίς συμπίεση (παλιοί browser). Το τελικό «e» δείχνει ότι το link δεν κόπηκε στη μεταφορά.
-const MAX = 1_000_000, KEEP = 20;
+const MAX = 1_000_000, KEEP = 50;
 export const LONG = 4000;                            // από εδώ και πάνω κάποιες εφαρμογές κόβουν το link
 
 const pack = bytes => {
@@ -39,11 +39,12 @@ export async function readLink(hash) {
   return {code: code.replace(/\r\n?/g, '\n'), name: /[^. ].*\.(glo|gls|alg|txt)$/i.test(clean) ? clean : null};
 }
 
-// ================= ό,τι είχε γραμμένο όποιος ανοίγει το link =================
+// ================= «Τα προγράμματά μου»: όσα έφυγαν από τον επεξεργαστή (νέο, παράδειγμα, αρχείο, link) =================
 /** Νεότερα πρώτα: [{code, name, title, time}] */
 export const kept = store => store.get('kept') ?? [];
 export function keep(store, item) {
   store.set('kept', [{...item, time: Date.now()}, ...kept(store).filter(k => k.code !== item.code)].slice(0, KEEP));
   return kept(store)[0]?.code === item.code;         // false αν η αποθήκη του browser είναι γεμάτη ή κλειστή
 }
+export const unforget = (store, item) => store.set('kept', [item, ...kept(store)].sort((a, b) => b.time - a.time).slice(0, KEEP));
 export const forget = (store, code) => store.set('kept', kept(store).filter(k => k.code !== code));

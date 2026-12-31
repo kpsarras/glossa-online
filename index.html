@@ -22,17 +22,17 @@
 <header class="toolbar">
   <span class="brand"><img src="icons/icon.svg" alt="" width="28" height="28">Glossa++</span>
   <div class="tools">
-    <button class="tool icon" data-menu="menu-new" title="Νέο πρόγραμμα ή αλγόριθμος" aria-label="Νέο"><img src="icons/new.svg" alt=""></button>
+    <button class="tool icon" data-menu="menu-new" title="Νέο πρόγραμμα ή αλγόριθμος, και τα προγράμματά μου" aria-label="Νέο"><img src="icons/new.svg" alt=""></button>
     <button class="tool icon" data-act="open" title="Άνοιγμα αρχείου .glo ή .alg (Ctrl+O)" aria-label="Άνοιγμα"><img src="icons/open.svg" alt=""></button>
     <button class="tool icon" data-act="save" title="Αποθήκευση (Ctrl+S)" aria-label="Αποθήκευση"><img src="icons/save.svg" alt=""></button>
     <button class="tool icon" data-act="print" title="Εκτύπωση ή PDF (Ctrl+P)" aria-label="Εκτύπωση ή PDF"><img src="icons/print.svg" alt=""></button>
     <button class="tool icon" data-act="share" title="Κοινοποίηση του προγράμματος με link" aria-label="Κοινοποίηση με link"><img src="icons/share.svg" alt=""></button>
-    <button class="tool" data-menu="menu-examples" title="Έτοιμα παραδείγματα"><img src="icons/examples.svg" alt=""><span>Παραδείγματα</span></button>
+    <button class="tool named" data-menu="menu-examples" title="Έτοιμα παραδείγματα"><img src="icons/examples.svg" alt=""><span>Παραδείγματα</span></button>
     <button class="tool" data-act="manual" title="Εγχειρίδιο της ΓΛΩΣΣΑΣ (F1): ανοίγει στη λέξη του κέρσορα"><img src="icons/manual.svg" alt=""><span>Εγχειρίδιο</span></button>
     <i class="sep"></i>
     <button class="tool" data-act="check" title="Έλεγχος χωρίς εκτέλεση (F7)"><img src="icons/check.svg" alt=""><span>Έλεγχος</span></button>
     <button class="run" data-act="run" title="Εκτέλεση ή συνέχεια (F5)"><img src="icons/play.svg" alt=""><span id="run-label">Εκτέλεση</span></button>
-    <button class="tool" data-act="step" title="Επόμενο βήμα, ή παύση αν τρέχει (F10)"><img src="icons/step.svg" alt=""><span>Βήμα</span></button>
+    <button class="tool named" data-act="step" title="Επόμενο βήμα, ή παύση αν τρέχει (F10)"><img src="icons/step.svg" alt=""><span>Βήμα</span></button>
     <button class="tool" data-act="stop" title="Διακοπή (Shift+F5 ή Esc)" disabled><img src="icons/stop.svg" alt=""><span>Διακοπή</span></button>
     <button class="tool icon" data-act="flow" title="Διάγραμμα ροής (F8)" aria-label="Διάγραμμα ροής"><img src="icons/flowchart.svg" alt=""></button>
     <button class="tool icon" data-menu="menu-lab" title="AlgoLab: έτοιμοι αλγόριθμοι και σύγκριση (Ctrl+L)" aria-label="AlgoLab"><img src="icons/algolab.svg" alt=""></button>
@@ -55,6 +55,7 @@
 <div class="menu" id="menu-new" hidden>
   <button data-act="new-program">Νέο πρόγραμμα</button>
   <button data-act="new-algorithm">Νέος αλγόριθμος</button>
+  <button data-act="programs">Τα προγράμματά μου…</button>
 </div>
 <div class="menu" id="menu-examples" hidden></div>
 <div class="menu" id="menu-lab" hidden>
@@ -98,6 +99,10 @@
         <button class="mini" id="random-help" data-act="random-help" title="Πώς ορίζω εγώ τις τυχαίες τιμές" aria-label="Πώς ορίζω εγώ τις τυχαίες τιμές">?</button>
         <button class="mini" data-act="copy-output">Αντιγραφή</button>
         <button class="mini" data-act="clear">Καθαρισμός</button>
+      </div>
+      <div id="loop" role="alert" hidden>
+        <b id="loop-title"></b><span id="loop-text"></span>
+        <div><button class="primary" data-act="stop">Διακοπή</button><button class="mini" id="loop-line"></button><button class="mini" id="loop-go"></button></div>
       </div>
       <div id="console" role="log" aria-label="Έξοδος προγράμματος" tabindex="0"></div>
       <form id="ask" hidden>
@@ -201,12 +206,17 @@
     <p>Όποιος ανοίξει το link βλέπει αυτό το πρόγραμμα, έτοιμο για εκτέλεση. Δουλεύει σε δικό του αντίγραφο, οπότε οι αλλαγές του δεν έρχονται σε εσένα.</p>
     <div class="share-row"><input id="share-link" readonly aria-label="Link προγράμματος"><button type="button" class="primary" id="share-copy">Αντιγραφή</button><button type="button" class="mini" id="share-send">Αποστολή…</button></div>
     <p class="sub" id="share-note" role="status"></p>
-    <section id="kept" hidden>
-      <h3>Τα δικά σου προγράμματα</h3>
-      <p class="sub">Κρατήθηκαν σε αυτόν τον browser όταν άνοιξες πρόγραμμα από link.</p>
-      <div id="kept-list"></div>
-    </section>
     <div class="actions"><i class="grow"></i><button class="mini">Κλείσιμο</button></div>
+  </form>
+</dialog>
+
+<dialog id="programs">
+  <form method="dialog">
+    <h2>Τα προγράμματά μου</h2>
+    <p class="sub">Κρατιούνται μόνο σε αυτόν τον browser, έως 50, όταν ανοίγεις κάτι άλλο στη θέση τους. Για να είναι σίγουρα, αποθήκευσέ τα σε αρχείο.</p>
+    <p id="programs-none">Δεν υπάρχει κανένα ακόμη. Όταν πατήσεις «Νέο» ή ανοίξεις παράδειγμα, ό,τι είχες γράψει έρχεται εδώ.</p>
+    <div id="programs-list"></div>
+    <div class="actions"><i class="grow"></i><button class="primary">Κλείσιμο</button></div>
   </form>
 </dialog>
 
@@ -308,7 +318,8 @@
       <tr><td><kbd>Ctrl</kbd> <kbd>F</kbd><td>Εύρεση και αντικατάσταση
       <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd> / <kbd>S</kbd><td>Άνοιγμα / αποθήκευση
       <tr><td><kbd>Ctrl</kbd> <kbd>P</kbd><td>Εκτύπωση ή PDF
-      <tr><td>Κουμπί «Κοινοποίηση»<td>Link που ανοίγει κατευθείαν το πρόγραμμά σου· εκεί βρίσκεις και όσα δικά σου κρατήθηκαν όταν άνοιξες link
+      <tr><td>Κουμπί «Κοινοποίηση»<td>Link που ανοίγει κατευθείαν το πρόγραμμά σου
+      <tr><td>«Νέο» → «Τα προγράμματά μου»<td>Όσα είχες γράψει πριν ανοίξεις κάτι άλλο
     </table>
     <p>Με μια γραμμή <code>! Είσοδος: 5, 8, 12</code> οι ΔΙΑΒΑΣΕ παίρνουν αυτόματα αυτές τις τιμές. Με το «🎲 Τυχαίες τιμές» παίρνουν τυχαίες· το «?» δίπλα του δείχνει πώς τις ορίζεις εσύ.</p>
     <p><a href="diermineftis-glossas.html">Τι είναι το Glossa++ και τι κάνει, με παραδείγματα</a></p>
